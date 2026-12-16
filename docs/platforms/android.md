@@ -2,9 +2,8 @@
 
 Folder: `androidApp/` (plus `shared/`). Package `app.duet.music`. Three apps from one code (flavors): Duet, Duet Tester (`.tester`), Duet Owner (`.owner`).
 
-## Where it is now (2026-11-20)
-- Released: **0.25.1** (owner feed, installed on the owner's phone). The editor on one screen with the real-screen preview, 25 style settings, CSS copy/paste/AI prompt.
-- **Not released yet (next "update owner" = 0.25.2):** Duet's own bass boost (`shared/.../audio/LowShelf.kt`, used by `androidApp/.../audio/BalanceProcessor.kt`, D69), covered pages hidden from screen readers, and the shared changes made since for the computer apps (they do nothing on the phone).
+## Where it is now (2026-12-16)
+- Released: **0.25.2** (owner feed, installed on the owner's phone; Tester and Duet APKs in Drive, not yet sent). Download a whole playlist in one tap; songs no longer stop part-way (D77). Also carries everything listed as unreleased under 0.25.1: Duet's own bass boost (D69), covered pages hidden from screen readers, and the shared changes made for the computer apps.
 - Spotify on the phone is the Web Player in a WebView (D24 to D52). Not tested signed in with a real account.
 
 ## Build and install
