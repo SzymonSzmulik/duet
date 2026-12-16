@@ -2,6 +2,7 @@ package app.duet.music.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.setValue
@@ -249,6 +250,36 @@ fun Chip(text: String, selected: Boolean, onLongClickLabel: String? = null, onLo
         Text(text, style = DuetType.Chip.copy(fontSize = 15.sp), fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, color = color, maxLines = 1)
         val mark = if (app.duet.music.ui.theme.LocalStyle.current.accentEverywhere) DuetColors.Accent else DuetColors.Text
         Box(Modifier.padding(top = 4.dp).height(2.dp).fillMaxWidth().background(if (selected) mark else Color.Transparent))
+    }
+}
+
+/**
+ * Saves every song in [tracks] to the device in one tap (songs already saved are skipped). Shows a tick once
+ * all are saved and "saved/total" while it works. Nothing when no service can be downloaded from.
+ */
+@Composable
+fun DownloadAllButton(tracks: List<app.duet.music.domain.Track>, downloads: app.duet.music.downloads.Downloads?, sources: app.duet.music.extension.SourceRegistry) {
+    if (downloads == null || tracks.isEmpty() ||
+        sources.providers.none { app.duet.music.extension.Capability.Download in it.manifest.capabilities }) return
+    val saved = downloads.saved.collectAsState().value.mapTo(HashSet()) { it.key }
+    val busy = downloads.inProgress.collectAsState().value.keys
+    val done = tracks.count { it.key in saved }
+    val working = tracks.any { it.key in busy }
+    val all = done == tracks.size
+    val what = when {
+        all -> "All songs downloaded"
+        working -> "Downloading, $done of ${tracks.size} saved"
+        else -> "Download all songs"
+    }
+    Row(
+        Modifier.clip(duetShape(8)).border(1.dp, DuetColors.Line, duetShape(8))
+            .clickable(enabled = !all && !working, role = Role.Button) { tracks.forEach(downloads::download) }
+            .semantics(mergeDescendants = true) { contentDescription = what }
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(if (all) DuetIcons.Check else DuetIcons.Download, null, tint = if (all) DuetColors.Accent else DuetColors.Text, modifier = Modifier.size(20.dp))
+        if (working) Text("$done/${tracks.size}", style = DuetType.Chip, color = DuetColors.TextDim)
     }
 }
 

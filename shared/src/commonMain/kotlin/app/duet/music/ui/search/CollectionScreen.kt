@@ -75,6 +75,8 @@ fun CollectionScreen(
     onEdited: () -> Unit = {},
     /** Deletes your playlist on the service (or unfollows it); true when the service took it. Closes the page then. */
     onRemoveFromLibrary: (suspend (Collection) -> Boolean)? = null,
+    /** Shows a button that saves every song here to the device. */
+    downloads: app.duet.music.downloads.Downloads? = null,
 ) {
     val source = sources[collection.sourceId]
     // Your own playlist on a service you're signed in to: add, take out, move and rename here; the service checks you may.
@@ -173,6 +175,7 @@ fun CollectionScreen(
                                 modifier = Modifier.clip(duetShape(8)).border(1.dp, DuetColors.Line, duetShape(8))
                                     .clickable(role = Role.Button) { onPlay(list.shuffled(), 0) }.padding(horizontal = 14.dp, vertical = 12.dp),
                             )
+                            app.duet.music.ui.components.DownloadAllButton(list, downloads, sources)
                         }
                         if (editable) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             EditChip("+ Add songs") { adding = true }

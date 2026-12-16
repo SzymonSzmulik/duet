@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -39,6 +41,8 @@ class AndroidDownloads(
     private val dir = File(context.filesDir, "downloads").apply { mkdirs() }
     private val index = File(dir, "index.json")
     private val files = HashMap<String, File>()
+    /** A whole playlist asked for at once saves a few songs at a time, not hundreds of connections in parallel. */
+    private val slots = Semaphore(3)
 
     private val _saved = MutableStateFlow(load())
     override val saved: StateFlow<List<Track>> = _saved.asStateFlow()
@@ -64,7 +68,7 @@ class AndroidDownloads(
         _lastError.value = null
         _inProgress.update { it + (track.key to -1f) }
         scope.launch {
-            try {
+            slots.withPermit { try {
                 val audioTrack = if (own != null) track else {
                     SongMatch.best(track, saver.search(SongMatch.query(track)))
                         ?: throw NoMatch("Couldn't find \"${track.title}\" on ${saver.manifest.name}, so it can't be saved.")
@@ -83,7 +87,7 @@ class AndroidDownloads(
                 _lastError.value = "Couldn't save \"${track.title}\". Check your internet and try again."
             } finally {
                 _inProgress.update { it - track.key }
-            }
+            } }
         }
     }
 

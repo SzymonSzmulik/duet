@@ -69,6 +69,11 @@ class ExoStreamPlayer(
             .setAudioAttributes(audioAttributes(), /* handleAudioFocus = */ true)
             .setHandleAudioBecomingNoisy(settings.flag(Flag.PauseOnUnplug).value)
             .setWakeMode(C.WAKE_MODE_NETWORK)
+            // Fetch the whole song straight away (a song is a few MB) while its link is fresh. With the default
+            // 50 s buffer the download trickles on for minutes, and a dropped connection mid-song meets a
+            // link YouTube now refuses, so the song stops part-way.
+            .setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder()
+                .setBufferDurationsMs(WHOLE_SONG_MS, WHOLE_SONG_MS, 2_500, 5_000).build())
             .build()
             .also {
                 it.skipSilenceEnabled = settings.flag(Flag.SkipSilence).value
@@ -131,6 +136,7 @@ class ExoStreamPlayer(
 
     override fun play(playable: Playable) {
         val stream = playable as Playable.Stream
+        stream.cacheKey?.let { dropStaleCache(it, stream.url) }
         val http = DefaultHttpDataSource.Factory()
             .setAllowCrossProtocolRedirects(true)
             .setDefaultRequestProperties(stream.headers)
@@ -154,6 +160,17 @@ class ExoStreamPlayer(
             exo.play()
         }
         PlaybackService.start(context)
+    }
+
+    /**
+     * The cache keeps one file per song, but the file YouTube sends differs by quality and format (Wi-Fi vs
+     * mobile data). A part-saved file from another stream would be stitched to this one and the song would
+     * stop part-way, so it goes. The stream's size is in its link (`clen`); other links are left alone.
+     */
+    private fun dropStaleCache(key: String, url: String) {
+        val size = Regex("[?&]clen=(\\d+)").find(url)?.groupValues?.get(1)?.toLongOrNull() ?: return
+        val cached = androidx.media3.datasource.cache.ContentMetadata.getContentLength(mediaCache.cache.getContentMetadata(key))
+        if (cached > 0 && cached != size) runCatching { mediaCache.cache.removeResource(key) }
     }
 
     /** Starts [media] on a second player and crosses the volumes over [ms], then hands everything to it. */
@@ -220,5 +237,10 @@ class ExoStreamPlayer(
             durationMs = exo.duration.takeIf { it != C.TIME_UNSET },
             error = error?.let { "${it.errorCodeName}${it.message?.let { m -> " ($m)" } ?: ""}" },
         )
+    }
+
+    private companion object {
+        /** Buffer target: longer than any song, so the whole file is fetched at once (capped by ExoPlayer's ~13 MB audio limit). */
+        const val WHOLE_SONG_MS = 15 * 60_000
     }
 }

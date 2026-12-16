@@ -263,12 +263,13 @@ class PlaybackCoordinator(
     /** The queue entry that already had its one automatic retry (see [startCurrent]); -1 when none is waiting. */
     private var retriedItem = -1L
 
-    private fun startCurrent() {
+    /** Plays the current queue entry; [resumeAtMs] > 0 carries on from there (a retry after a mid-song failure). */
+    private fun startCurrent(resumeAtMs: Long = 0) {
         val item = _state.value.current ?: return
         val track = item.track
         job?.cancel()
         _state.update {
-            it.copy(status = PlaybackStatus.Loading, positionMs = 0, durationMs = track.durationMs, error = null, quality = null)
+            it.copy(status = PlaybackStatus.Loading, positionMs = resumeAtMs, durationMs = track.durationMs, error = null, quality = null)
         }
         job = scope.launch {
             try {
@@ -285,16 +286,18 @@ class PlaybackCoordinator(
                 active = player
                 _state.update { it.copy(quality = (playable as? Playable.Stream)?.quality) }
                 player.play(playable)
+                if (resumeAtMs > 0 && playable is Playable.Stream) player.seekTo(resumeAtMs)
                 var ended = false
                 var advancedEarly = false
                 player.state.collect { s ->
                     if (_state.value.current?.id != item.id) return@collect
                     if (s.status == PlaybackStatus.Playing) retriedItem = -1
-                    // A song that fails to start gets one more try with a fresh look-up: a service's stream links expire or
-                    // are refused now and then (YouTube says 403), and a new link usually works.
+                    // A song that fails gets one more try with a fresh look-up: a service's stream links expire or
+                    // are refused now and then (YouTube says 403), and a new link usually works. A song that failed
+                    // part-way carries on from where it stopped instead of starting over.
                     if (s.status == PlaybackStatus.Error && retriedItem != item.id) {
                         retriedItem = item.id
-                        startCurrent()
+                        startCurrent(s.positionMs)
                         return@collect
                     }
                     // Crossfade: go on to the next song early when both are played by the same streaming player.

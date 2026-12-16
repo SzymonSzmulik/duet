@@ -421,11 +421,12 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
                               onRemove = graph.downloads?.takeIf { !page.cached }?.let { d -> { t -> d.delete(t.key) } })
                       }
                       is Page.PlaylistPage -> app.duet.music.ui.library.PlaylistScreen(page.id, graph.playlists, graph.sources, player.track?.key,
-                          onPlay = graph.player::playAll, onBack = close)
+                          onPlay = graph.player::playAll, onBack = close, downloads = graph.downloads)
                       Page.Liked -> CollectionScreen(
                           app.duet.music.domain.Collection("local", "liked", app.duet.music.domain.SearchKind.Playlists, "Liked songs", "Songs you liked with the heart"),
                           graph.sources, player.track?.key, onPlay = graph.player::playAll, onBack = close,
                           preloaded = graph.likes.list.collectAsState().value, onRemove = graph::toggleLike, askBeforeRemove = false,
+                          downloads = graph.downloads,
                       )
                       Page.History -> {
                           val list = graph.history.recent.collectAsState().value
@@ -448,7 +449,8 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
                       else CollectionScreen(page.collection, graph.sources, player.track?.key, onPlay = graph.player::playAll, onBack = close,
                           onCopy = { tracks -> val id = graph.playlists.create(page.collection.title).id; graph.playlists.addAll(id, tracks); pages += Page.PlaylistPage(id) },
                           onEdited = graph.library::refresh,
-                          onRemoveFromLibrary = graph.library::remove)
+                          onRemoveFromLibrary = graph.library::remove,
+                          downloads = graph.downloads)
                       Page.Lyrics -> app.duet.music.ui.theme.OnArtTheme { LyricsScreen(player, graph.lyrics, graph.player, onClose = close) }
                       Page.ThemeShop -> app.duet.music.ui.settings.ThemeShopScreen(graph.shop, onBack = close,
                           onSignIn = { pages += Page.Source(app.duet.music.sources.ytmusic.YouTubeMusicProvider.ID) },

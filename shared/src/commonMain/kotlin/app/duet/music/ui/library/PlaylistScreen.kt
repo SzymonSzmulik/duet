@@ -63,6 +63,7 @@ import kotlinx.coroutines.delay
 fun PlaylistScreen(
     id: String, playlists: Playlists, sources: SourceRegistry, playingKey: String?,
     onPlay: (List<Track>, Int) -> Unit, onBack: () -> Unit,
+    downloads: app.duet.music.downloads.Downloads? = null,
 ) {
     val p = playlists.list.collectAsState().value.firstOrNull { it.id == id }
     if (p == null) { LaunchedEffect(Unit) { onBack() }; return }
@@ -84,6 +85,7 @@ fun PlaylistScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Chip("+ Add songs") { adding = true }
                             Chip(if (editing) "Done" else "Edit") { editing = !editing }
+                            app.duet.music.ui.components.DownloadAllButton(p.tracks, downloads, sources)
                         }
                     }
                 }

@@ -61,6 +61,31 @@ class PlaybackAndSearchTest {
     }
 
     @Test
+    fun aSongThatFailsPartWayCarriesOnFromThereNotFromTheStart() = runTest {
+        val player = object : app.duet.music.player.SourcePlayer {
+            override val state = kotlinx.coroutines.flow.MutableStateFlow(app.duet.music.player.SourcePlayerState())
+            var starts = 0
+            val seeks = mutableListOf<Long>()
+            override fun canPlay(playable: Playable) = true
+            override fun play(playable: Playable) {
+                starts++
+                state.value = if (starts == 1) app.duet.music.player.SourcePlayerState(PlaybackStatus.Error, positionMs = 95_000, error = "403")
+                else app.duet.music.player.SourcePlayerState(PlaybackStatus.Playing, durationMs = 200_000)
+            }
+            override fun pause() {}
+            override fun resume() {}
+            override fun seekTo(positionMs: Long) { seeks += positionMs }
+            override fun stop() {}
+        }
+        val c = PlaybackCoordinator(SourceRegistry(listOf(FakeSource("yt"))), listOf(player), childScope(), Random(1))
+        c.playAll(songs, 0)
+        advanceUntilIdle()
+        assertEquals(2, player.starts)
+        assertEquals(listOf(95_000L), player.seeks)
+        assertEquals(PlaybackStatus.Playing, c.state.value.status)
+    }
+
+    @Test
     fun aSongThatFailsTwiceShowsTheError() = runTest {
         val player = object : app.duet.music.player.SourcePlayer {
             override val state = kotlinx.coroutines.flow.MutableStateFlow(app.duet.music.player.SourcePlayerState())
