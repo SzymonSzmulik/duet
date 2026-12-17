@@ -176,7 +176,7 @@ fun LibraryScreen(
                         radius = if (c.kind == SearchKind.Artists) 28 else DuetDimens.RadiusTile)
                     Column(Modifier.weight(1f)) {
                         Text(c.title, style = DuetType.RowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        SourceLine(listOf(c.subtitle, name).filter { it.isNotBlank() }.joinToString(" · "))
+                        SourceLine(c.subtitle, sourceIds = listOf(c.sourceId))
                     }
                 }
             }

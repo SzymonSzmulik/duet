@@ -136,7 +136,10 @@ private fun HomePicture() {
             val flush = app.duet.music.ui.theme.LocalStyle.current.miniSize == app.duet.music.ui.theme.MiniSize.Slim
             Box(Modifier.fillMaxWidth().background(bottom).padding(start = if (flush) 0.dp else 8.dp, end = if (flush) 0.dp else 8.dp, bottom = if (flush) 0.dp else 6.dp)) {
                 MiniPlayer(
-                    MiniPlayerUi("Hallucinate", "YT Music", Color(0xFFFF0033), null, isPlaying = true, isLoading = false, progress = 0.35f),
+                    MiniPlayerUi(
+                        "Hallucinate", "YT Music", Color(0xFFFF0033), null, isPlaying = true, isLoading = false, progress = 0.35f,
+                        artist = "Marlowe Finch", sourceIds = listOf("app.duet.source.ytmusic"), trackKey = "preview:hallucinate",
+                    ),
                     onTogglePlay = {}, onOpen = {}, onPrevious = {}, onNext = {}, liked = false,
                 )
             }

@@ -201,7 +201,7 @@ fun CollectionScreen(
                         Column(Modifier.weight(1f)) {
                             Text(t.title, style = DuetType.RowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 color = if (t.key == playingKey) DuetColors.Accent else DuetColors.Text)
-                            SourceLine(t.artist)
+                            SourceLine(t.artist, sourceIds = listOf(t.sourceId))
                         }
                         if (editing) {
                             fun swapped(l: List<Track>, a: Int) = l.toMutableList().also { m -> val x = m[a]; m[a] = m[a - 1]; m[a - 1] = x }

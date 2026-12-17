@@ -11,6 +11,7 @@ import androidx.compose.ui.composed
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -56,13 +58,19 @@ import coil3.compose.AsyncImage
  * service's own red or green, so a style's colours are the only colours on screen (D67).
  */
 @Composable
-fun SourceLine(text: String, textColor: Color = DuetColors.TextDim, dotSize: Int = 6, fontSize: Int = 13) {
+fun SourceLine(
+    text: String, textColor: Color = DuetColors.TextDim, dotSize: Int = 6, fontSize: Int = 13,
+    /** The services behind the row. When set, a coloured dot follows the text instead of naming them (D79). */
+    sourceIds: List<String> = emptyList(),
+) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Box(Modifier.size(dotSize.dp).background(DuetColors.Accent, duetShape(2)))
+        // Without a service to show, the old plain mark still opens the line.
+        if (sourceIds.isEmpty()) Box(Modifier.size(dotSize.dp).background(DuetColors.Accent, duetShape(2)))
         Text(
             text, color = textColor, style = DuetType.RowSub.copy(fontSize = fontSize.sp),
-            maxLines = 1, overflow = TextOverflow.Ellipsis,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
         )
+        SourceDot(sourceIds)
     }
 }
 
@@ -87,6 +95,12 @@ data class MiniPlayerUi(
     /** 0..1, or null when the length is unknown. */
     val progress: Float?,
     val error: String? = null,
+    /** The line under the title: the artist on its own, with the service shown as a dot beside it. */
+    val artist: String = "",
+    /** The song's source, for the dot; empty draws no dot. */
+    val sourceIds: List<String> = emptyList(),
+    /** The key of the loaded song, so the placeholder art differs per song. */
+    val trackKey: String = title,
 )
 
 @Composable
@@ -104,6 +118,14 @@ fun MiniPlayer(ui: MiniPlayerUi, onTogglePlay: () -> Unit, onOpen: () -> Unit, m
             .background(miniTint(ui.artworkUrl))
             .border(1.dp, DuetColors.Line, shape)
             .pressScale()
+            // A tap opens the player; so does a swipe up, the gesture every music app uses for this.
+            .pointerInput(onOpen) {
+                var travel = 0f
+                detectVerticalDragGestures(
+                    onDragStart = { travel = 0f },
+                    onDragEnd = { if (travel < -32f) onOpen() },
+                ) { _, delta -> travel += delta }
+            }
             .clickable(role = Role.Button, onClickLabel = "Open player", onClick = onOpen),
     ) {
         Row(
@@ -112,11 +134,22 @@ fun MiniPlayer(ui: MiniPlayerUi, onTogglePlay: () -> Unit, onOpen: () -> Unit, m
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             androidx.compose.animation.Crossfade(ui.artworkUrl, label = "miniArt") { url ->
-                Artwork(url, diagonal(0xFF2A2622, 0xFF141210), size = art, radius = 7)
+                Artwork(url, placeholderArt(ui.trackKey), size = art, radius = 7)
             }
             Column(Modifier.weight(1f)) {
                 Text(ui.title, style = DuetType.RowTitle.copy(fontSize = 14.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                SourceLine(ui.error ?: ui.sourceName, DuetColors.TextDimOnTint, fontSize = 12)
+                // The artist on its own, with the service as a dot beside it instead of its name in words (D79).
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        ui.error ?: ui.artist.ifBlank { ui.sourceName }, color = DuetColors.TextDimOnTint,
+                        style = DuetType.RowSub.copy(fontSize = 12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (ui.error == null && ui.sourceIds.isNotEmpty()) {
+                        Spacer(Modifier.width(6.dp))
+                        SourceDot(ui.sourceIds)
+                    }
+                }
             }
             val label = when {
                 ui.isLoading -> "Loading"
@@ -189,11 +222,11 @@ internal fun miniTint(art: String?): Color {
     return androidx.compose.ui.graphics.lerp(DuetColors.Ground, c, if (app.duet.music.ui.theme.LocalStyle.current.isLight) 0.3f else 0.55f)
 }
 
-enum class Tab(val label: String, val icon: ImageVector) {
-    Home("Home", DuetIcons.Home),
-    Search("Search", DuetIcons.Search),
-    Library("Library", DuetIcons.Library),
-    Radio("Radio", DuetIcons.Radio),
+enum class Tab(val label: String, val icon: ImageVector, val iconFilled: ImageVector) {
+    Home("Home", DuetIcons.Home, DuetIcons.HomeFilled),
+    Search("Search", DuetIcons.Search, DuetIcons.SearchFilled),
+    Library("Library", DuetIcons.Library, DuetIcons.LibraryFilled),
+    Radio("Radio", DuetIcons.Radio, DuetIcons.RadioFilled),
 }
 
 @Composable
@@ -210,18 +243,20 @@ fun TabBar(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier
     ) {
         Tab.entries.forEach { tab ->
             val active = tab == selected
-            // Icons only; the open tab is bright, the rest dim.
+            // The open tab is filled and takes the highlight colour; the rest stay dim outlines.
             val tint by androidx.compose.animation.animateColorAsState(if (!active) DuetColors.TextDim else DuetColors.Accent, label = "tab")
+            val icon = if (active) tab.iconFilled else tab.icon
             Box(
-                Modifier.weight(1f).fillMaxHeight().clip(duetShape(12))
-                    .clickable(role = Role.Tab, onClickLabel = tab.label) { onSelect(tab) }
-                    .semantics { contentDescription = tab.label + if (active) ", selected" else "" },
+                Modifier.weight(1f).fillMaxHeight().heightIn(min = DuetDimens.MinTouchTarget.dp).clip(duetShape(12))
+                    .selectable(selected = active, role = Role.Tab, onClick = { onSelect(tab) })
+                    .semantics { contentDescription = tab.label; this.selected = active },
                 contentAlignment = Alignment.Center,
             ) {
                 if (style.tabLabels) Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(tab.icon, null, tint = tint, modifier = Modifier.size(22.dp))
-                    Text(tab.label, fontSize = 10.sp, color = tint, maxLines = 1)
-                } else Icon(tab.icon, null, tint = tint, modifier = Modifier.size(25.dp))
+                    Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
+                    Text(tab.label, fontSize = 10.sp, color = tint, maxLines = 1,
+                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal)
+                } else Icon(icon, null, tint = tint, modifier = Modifier.size(25.dp))
             }
         }
     }

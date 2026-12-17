@@ -85,9 +85,7 @@ fun QueueSheet(
                             style = DuetType.RowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             color = if (current) DuetColors.Accent else DuetColors.Text,
                         )
-                        SourceLine(
-                            listOf(item.track.artist, p?.manifest?.name ?: item.track.sourceId).filter { it.isNotBlank() }.joinToString(" · "),
-                        )
+                        SourceLine(item.track.artist, sourceIds = listOf(item.track.sourceId))
                     }
                     if (i > 0) IconButton(onClick = { controls.moveInQueue(item.id, -1) }, modifier = Modifier.size(DuetDimens.MinTouchTarget.dp)) {
                         Icon(DuetIcons.ChevronDown, contentDescription = "Move ${item.track.title} up", tint = DuetColors.TextDim,

@@ -2,6 +2,8 @@ package app.duet.music.ui.settings
 
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.horizontalScroll
 import app.duet.music.update.AppUpdates
 import app.duet.music.update.ReleaseControls
@@ -142,6 +144,7 @@ fun SettingsScreen(
 ) {
     if (group == null) {
         PageScaffold("Settings", onBack) {
+            ProfileRow(sources) { onOpenGroup(SettingsGroup.Services) }
             Heading("Interface")
             MenuCard(SettingsGroup.Appearance, onOpenGroup)
             MenuCard(SettingsGroup.HomePage, onOpenGroup)
@@ -170,8 +173,23 @@ fun SettingsScreen(
             SettingsGroup.Appearance -> AppearanceGroup(settings, onEditStyle, shop, onOpenShop)
             SettingsGroup.HomePage -> HomeGroup(settings, sources, shelves)
             SettingsGroup.Playback -> PlaybackGroup(settings)
-            SettingsGroup.Services -> sources.providers.forEach { p ->
-                NavRow(title = p.manifest.name, detail = accountStatusOf(p), dot = DuetColors.Accent) { onOpenSource(p.manifest.id) }
+            SettingsGroup.Services -> Column {
+                sources.providers.forEach { p ->
+                    ServiceRow(p) { onOpenSource(p.manifest.id) }
+                }
+                // One action for every account at once, behind a question, because it cannot be undone in a tap.
+                val connected = sources.providers.filter { it.account?.signedIn?.collectAsState()?.value == true }
+                if (connected.isNotEmpty()) {
+                    var confirm by remember { mutableStateOf(false) }
+                    NavRow(title = "Sign out of all accounts", detail = "Signs out of " + connected.joinToString(", ") { it.manifest.name }, icon = DuetIcons.Clear) { confirm = true }
+                    if (confirm) app.duet.music.ui.components.ConfirmDialog(
+                        "Sign out of all accounts?",
+                        "Duet will sign out of " + connected.joinToString(", ") { it.manifest.name } + ". Your downloads and playlists stay on this device.",
+                        "Sign out",
+                        onConfirm = { connected.forEach { it.account?.signOut() }; confirm = false },
+                        onDismiss = { confirm = false },
+                    )
+                }
             }
             SettingsGroup.Storage -> StorageGroup(settings, downloads, cache)
             SettingsGroup.Releases -> if (releases != null) ReleasesSection(releases)
@@ -222,30 +240,94 @@ private fun AppearanceGroup(settings: AppSettings, onEditStyle: (String?) -> Uni
             note?.let { Text(it, style = DuetType.RowSub, color = DuetColors.Accent, modifier = Modifier.padding(horizontal = 20.dp)) }
             NavRow(title = "Shared styles", detail = "Try styles other people made", icon = DuetIcons.Library, onClick = onOpenShop)
         }
-        Text("Highlight color", style = DuetType.RowTitle, modifier = Modifier.padding(start = 20.dp, top = 12.dp, end = 20.dp))
-        Text("Colours the glow, tabs, chosen words, seek bar and play button.", style = DuetType.RowSub, color = DuetColors.TextDim,
-            modifier = Modifier.padding(horizontal = 20.dp))
-        Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            app.duet.music.ui.theme.HighlightChoices.forEach { (argb, name) ->
-                val selected = argb == accent
-                Box(
-                    Modifier.size(DuetDimens.MinTouchTarget.dp + 8.dp)
-                        .selectable(selected = selected, role = Role.RadioButton, onClick = { settings.setAccent(argb) })
-                        .semantics { contentDescription = name },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(
-                        Modifier.size(32.dp).clip(duetShape(6)).background(Color(argb))
-                            .then(if (selected) Modifier.border(2.dp, DuetColors.Text, duetShape(6)) else Modifier),
-                    )
+        // Dark or light, or whatever the device is set to.
+        Section("Theme")
+        val themes = listOf("System", "Light", "Dark")
+        val theme = if (style.isLight) "Light" else "Dark"
+        val systemLight = !androidx.compose.foundation.isSystemInDarkTheme()
+        Row(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            themes.forEach { t ->
+                app.duet.music.ui.components.Chip(t, selected = t == theme) {
+                    when (t) {
+                        "Light" -> settings.setLightMode(true)
+                        "Dark" -> settings.setLightMode(false)
+                        else -> settings.setLightMode(systemLight)
+                    }
                 }
             }
         }
+
+        // The colour itself sits behind one row: the swatch says which it is, the chevron opens the rest.
+        var picking by remember { mutableStateOf(false) }
+        val named = app.duet.music.ui.theme.HighlightChoices.firstOrNull { it.first == accent }?.second ?: "Custom"
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = DuetDimens.MinTouchTarget.dp)
+                .clickable(role = Role.Button, onClickLabel = "Highlight colour, now $named") { picking = true }
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("Highlight colour", style = DuetType.RowTitle)
+                Text(named + " · colours tabs, chosen words, the seek bar and the play button", style = DuetType.RowSub, color = DuetColors.TextDim)
+            }
+            Box(Modifier.size(24.dp).clip(CircleShape).background(Color(accent)).border(1.dp, DuetColors.Line, CircleShape))
+            Icon(DuetIcons.ChevronRight, null, tint = DuetColors.TextDim, modifier = Modifier.size(18.dp))
+        }
+        if (picking) HighlightPicker(accent, onPick = { settings.setAccent(it); picking = false }, onDismiss = { picking = false })
     }
+}
+
+/** The eight set colours, plus any colour by its hex code. Picking one changes the highlight everywhere. */
+@Composable
+private fun HighlightPicker(accent: Long, onPick: (Long) -> Unit, onDismiss: () -> Unit) {
+    var typing by remember { mutableStateOf(false) }
+    if (typing) {
+        app.duet.music.ui.library.NameDialog(
+            "Highlight colour", "#" + (accent and 0xFFFFFF).toString(16).padStart(6, '0'),
+            onDone = { text ->
+                val hex = text.trim().removePrefix("#")
+                hex.toLongOrNull(16)?.takeIf { hex.length == 6 }?.let { onPick(0xFF000000L or it) } ?: onDismiss()
+            },
+            onDismiss = { typing = false },
+        )
+        return
+    }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = DuetColors.SurfaceRaised,
+        titleContentColor = DuetColors.Text,
+        title = { Text("Highlight colour") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                app.duet.music.ui.theme.HighlightChoices.chunked(4).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        row.forEach { (argb, name) ->
+                            val selected = argb == accent
+                            Box(
+                                Modifier.size(DuetDimens.MinTouchTarget.dp)
+                                    .selectable(selected = selected, role = Role.RadioButton, onClick = { onPick(argb) })
+                                    .semantics { contentDescription = name },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Box(
+                                    Modifier.size(32.dp).clip(CircleShape).background(Color(argb))
+                                        .then(if (selected) Modifier.border(2.dp, DuetColors.Text, CircleShape) else Modifier),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { typing = true }) { Text("Custom…", color = DuetColors.Accent) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Close", color = DuetColors.TextDim) } },
+    )
 }
 
 @Composable
 private fun PlaybackGroup(settings: AppSettings) {
+    val videoOn by settings.flag(Flag.VideoPlayback).collectAsState()
     Column {
         // Phone-only: they need Android's audio, headphone and car features, so a Mac does not show them.
         if (!app.duet.music.ui.desktop.LocalDesktop.current) {
@@ -275,6 +357,32 @@ private fun PlaybackGroup(settings: AppSettings) {
                 Chip(label, selected = sleep == m) { settings.setSleepMinutes(m) }
             }
         }
+        Section("Between songs")
+        val crossfade by settings.crossfadeSeconds.collectAsState()
+        SliderRow(
+            "Crossfade", "One song fades into the next", crossfade, 0..12,
+            text = if (crossfade == 0) "Off" else "$crossfade s",
+        ) { settings.setCrossfadeSeconds(it) }
+        FlagRow(settings, Flag.Gapless)
+        FlagRow(settings, Flag.NormalizeVolume)
+        FlagRow(settings, Flag.AutoplayWhenQueueEnds)
+        FlagRow(settings, Flag.AllowExplicit)
+
+        Section("Data and quality")
+        val saver by settings.flag(Flag.DataSaver).collectAsState()
+        FlagRow(settings, Flag.DataSaver)
+        // Where data saver applies only means something once it is on, so the row waits for that.
+        ChoiceRow(settings, app.duet.music.settings.Choice.DataSaverWhere, enabled = saver,
+            detail = if (saver) "" else "Turn data saver on to choose")
+        // Wi-Fi and mobile data are separate choices: most people want more on Wi-Fi and less off it.
+        ChoiceRow(settings, app.duet.music.settings.Choice.WifiQuality)
+        ChoiceRow(settings, app.duet.music.settings.Choice.MobileQuality)
+        SwitchRow(
+            Flag.VideoPlayback.title,
+            if (saver) "Off while data saver is on" else Flag.VideoPlayback.detail,
+            on = videoOn && !saver, enabled = !saver,
+        ) { settings.setFlag(Flag.VideoPlayback, it) }
+
         Section("Now playing")
         FlagRow(settings, Flag.LyricsButton)
         FlagRow(settings, Flag.SourceLine)
@@ -307,6 +415,8 @@ private fun StorageGroup(settings: AppSettings, downloads: Downloads?, cache: ap
         if (downloads != null) {
             Section("Downloads")
             if (!app.duet.music.ui.desktop.LocalDesktop.current) FlagRow(settings, Flag.DownloadWifiOnly)
+            if (!app.duet.music.ui.desktop.LocalDesktop.current) FlagRow(settings, Flag.DownloadOverMobile)
+            ChoiceRow(settings, app.duet.music.settings.Choice.DownloadQuality)
             val saved by downloads.saved.collectAsState()
             InfoRow("Saved songs", "${saved.size} ${if (saved.size == 1) "song" else "songs"} · ${formatBytes(downloads.bytesUsed())}")
             if (saved.isNotEmpty()) {
@@ -371,6 +481,53 @@ private fun AboutGroup(appVersion: String, updates: AppUpdates?, onShowTutorial:
     }
 }
 
+/** One service's account row: its own badge, its name, and where its account stands. */
+@Composable
+private fun ServiceRow(p: SourceProvider, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = DuetDimens.MinTouchTarget.dp)
+            .clickable(role = Role.Button, onClickLabel = p.manifest.name, onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        app.duet.music.ui.components.ServiceMark(p.manifest.id)
+        Column(Modifier.weight(1f)) {
+            Text(p.manifest.name, style = DuetType.RowTitle)
+            Text(accountStatusOf(p), style = DuetType.RowSub, color = DuetColors.TextDim, maxLines = 1)
+        }
+        Icon(DuetIcons.ChevronRight, null, tint = DuetColors.TextDim, modifier = Modifier.size(18.dp))
+    }
+}
+
+/**
+ * The row at the top of Settings: who is signed in, counted. It is the way into the accounts page, so the
+ * count has to be the real one.
+ */
+@Composable
+private fun ProfileRow(sources: SourceRegistry, onClick: () -> Unit) {
+    val connected = sources.providers.count { it.account?.signedIn?.collectAsState()?.value == true }
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = DuetDimens.MinTouchTarget.dp)
+            .clickable(role = Role.Button, onClickLabel = "Accounts", onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(Modifier.size(44.dp).clip(CircleShape).background(DuetColors.Surface), contentAlignment = Alignment.Center) {
+            Icon(DuetIcons.Person, null, tint = DuetColors.TextDim, modifier = Modifier.size(22.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            Text("Your accounts", style = DuetType.RowTitle)
+            Text(
+                if (connected == 1) "1 service connected" else "$connected services connected",
+                style = DuetType.RowSub, color = DuetColors.TextDim, maxLines = 1,
+            )
+        }
+        Icon(DuetIcons.ChevronRight, null, tint = DuetColors.TextDim, modifier = Modifier.size(18.dp))
+    }
+}
+
 /** A heading over a group of rows (every Settings page uses this one): small, bold, dim. */
 @Composable
 private fun Heading(title: String) {
@@ -395,8 +552,9 @@ fun SourceScreen(provider: SourceProvider, settings: AppSettings, onBack: () -> 
         InfoRow("Status", accountStatusOf(provider))
         provider.account?.let { account ->
             val signedIn by account.signedIn.collectAsState()
+            // The action names the service, so it is never a guess which account is about to go.
             NavRow(
-                title = if (signedIn) "Sign out" else "Sign in",
+                title = (if (signedIn) "Sign out of " else "Sign in to ") + provider.manifest.name,
                 detail = "",
                 icon = DuetIcons.Person,
                 onClick = if (signedIn) account::signOut else account::signIn,
@@ -461,20 +619,90 @@ private fun FlagRow(settings: AppSettings, flag: Flag) {
     SwitchRow(flag.title, flag.detail, on) { settings.setFlag(flag, it) }
 }
 
+/**
+ * One on/off setting. The switch says which way it is without reading the words: off is a grey track with a
+ * grey knob on the left, on is the highlight colour with a white knob on the right.
+ * A disabled row is dimmed and ignores taps; [detail] should then say why.
+ */
 @Composable
-private fun SwitchRow(title: String, detail: String, on: Boolean, onChange: (Boolean) -> Unit) {
+private fun SwitchRow(title: String, detail: String, on: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().toggleable(value = on, role = Role.Switch, onValueChange = onChange)
+        Modifier.fillMaxWidth().heightIn(min = DuetDimens.MinTouchTarget.dp)
+            .toggleable(value = on, enabled = enabled, role = Role.Switch, onValueChange = onChange)
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, style = DuetType.RowTitle)
+            Text(title, style = DuetType.RowTitle, color = if (enabled) DuetColors.Text else DuetColors.TextDim)
             if (detail.isNotEmpty()) Text(detail, style = DuetType.RowSub, color = DuetColors.TextDim)
         }
-        Switch(
-            checked = on, onCheckedChange = null,
-            colors = SwitchDefaults.colors(checkedTrackColor = DuetColors.Accent, checkedThumbColor = DuetColors.OnAccent),
+        DuetToggle(on, enabled)
+    }
+}
+
+/** The switch itself: a track that fills with the highlight colour and a knob that slides across it. */
+@Composable
+private fun DuetToggle(on: Boolean, enabled: Boolean = true) {
+    val track by animateColorAsState(
+        when {
+            !enabled -> DuetColors.TextDim.copy(alpha = 0.2f)
+            on -> DuetColors.Accent
+            else -> DuetColors.TextDim.copy(alpha = 0.35f)
+        },
+        label = "track",
+    )
+    val knob by animateColorAsState(if (on && enabled) Color.White else DuetColors.TextDim, label = "knob")
+    val offset by androidx.compose.animation.core.animateDpAsState(
+        if (on) 20.dp else 2.dp, androidx.compose.animation.core.spring(dampingRatio = 0.7f, stiffness = 700f), label = "knobX",
+    )
+    Box(Modifier.size(width = 44.dp, height = 26.dp).clip(CircleShape).background(track)) {
+        Box(Modifier.align(Alignment.CenterStart).padding(start = offset).size(22.dp).clip(CircleShape).background(knob))
+    }
+}
+
+/**
+ * A setting with a short list of answers. The row names the setting and the answer in use; tapping it steps to
+ * the next answer, and the full list is read out to screen readers.
+ */
+@Composable
+private fun ChoiceRow(settings: AppSettings, choice: app.duet.music.settings.Choice, enabled: Boolean = true, detail: String = "") {
+    val value by settings.choice(choice).collectAsState()
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = DuetDimens.MinTouchTarget.dp)
+            .clickable(enabled = enabled, role = Role.Button, onClickLabel = "${choice.title}, now $value, of ${choice.options.joinToString(", ")}") {
+                settings.setChoice(choice, choice.options[(choice.options.indexOf(value) + 1) % choice.options.size])
+            }
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(choice.title, style = DuetType.RowTitle, color = if (enabled) DuetColors.Text else DuetColors.TextDim)
+            if (detail.isNotEmpty()) Text(detail, style = DuetType.RowSub, color = DuetColors.TextDim)
+        }
+        Text(value, style = DuetType.RowSub, color = if (enabled) DuetColors.Accent else DuetColors.TextDim, maxLines = 1)
+    }
+}
+
+/** A setting measured in steps: the number in words on the right, a slider underneath. */
+@Composable
+private fun SliderRow(title: String, detail: String, value: Int, range: IntRange, text: String, onChange: (Int) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = DuetType.RowTitle)
+                if (detail.isNotEmpty()) Text(detail, style = DuetType.RowSub, color = DuetColors.TextDim)
+            }
+            Text(text, style = DuetType.RowSub, color = DuetColors.Accent, maxLines = 1)
+        }
+        androidx.compose.material3.Slider(
+            value = value.toFloat(),
+            onValueChange = { onChange(it.toInt()) },
+            valueRange = range.first.toFloat()..range.last.toFloat(),
+            steps = (range.last - range.first - 1).coerceAtLeast(0),
+            colors = androidx.compose.material3.SliderDefaults.colors(
+                thumbColor = DuetColors.Accent, activeTrackColor = DuetColors.Accent, inactiveTrackColor = DuetColors.Line,
+            ),
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = "$title, $text" },
         )
     }
 }

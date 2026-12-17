@@ -153,10 +153,14 @@ internal fun StudioPlayer(
                     Icon(DuetIcons.ChevronDown, contentDescription = "Close player", tint = Color.White)
                 }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        if (showSourceLine && sourceName != null) "Playing from $sourceName" else "", fontSize = 13.sp, color = Soft,
-                        maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    )
+                    // "Playing from" with the service as a dot rather than its name in words (D79).
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            if (showSourceLine && sourceName != null) "Playing from" else "", fontSize = 13.sp, color = Soft,
+                            maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        )
+                        if (showSourceLine && sourceName != null) app.duet.music.ui.components.SourceDot(listOf(track.sourceId))
+                    }
                     // Stream quality in small letters under the source (radio says LIVE on the seek bar instead).
                     if (!live) state.quality?.let {
                         Text(it, fontSize = 10.sp, color = DuetColors.TextDim, maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.Center)

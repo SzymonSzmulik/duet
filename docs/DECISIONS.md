@@ -595,3 +595,13 @@ One station per artist among the last songs played ("<Artist> Radio, Based on <s
 ### D78. The next song is looked up while the current one plays (2026-12-17)
 - `PlaybackCoordinator` resolves the next queue entry as soon as the current song starts (its stream link, or Spotify's YouTube Music stand-in) and keeps up to two results for 10 minutes; the song then starts without waiting for that look-up, which was most of the delay on desktop and for Spotify songs on the phone. A result older than 10 minutes, or the one automatic retry, looks the song up fresh.
 - Tested in `PlaybackAndSearchTest` (the next song is looked up once, before it starts). Not tested on the owner's devices.
+
+### D79. The service is a coloured dot, not a text tag (2026-12-18)
+- Mixed lists, the mini player and the full player say where a song came from with an 8 dp dot: YouTube Music red `#FF2D3F`, Spotify green `#1ED760`, and a hard half-and-half dot where a list holds both. `SourceDot` and `SourceMarks` in `ui/components/SourceMark.kt`; `SourceLine` takes `sourceIds` and drops the service's name from the words.
+- This reverses D67, which made every mark take the style's highlight colour so a style's colours were the only colours on screen. The owner asked for the two services to be told apart at a glance, which one colour cannot do.
+- Colour is never the only cue: every dot carries a content description, and Home drops the dots entirely while it is filtered to one service, because the filter already names it.
+- Service badges on the account rows (`ServiceMark`) are drawn here as a plain circle in the service's colour with a simple mark on it (a play triangle, or three stroke lines). They are Duet's own schematic marks, not the services' logo artwork.
+
+### D80. The open tab is filled (2026-12-18)
+- `Tab` carries both an outline and a solid icon; the open tab takes the solid one plus the highlight colour, the rest stay dim outlines. Solid versions live beside the outlines in `ui/theme/DuetIcons.kt`.
+- Tabs became `selectable` rather than `clickable`, so a screen reader says which tab is open instead of it being read as a plain button.

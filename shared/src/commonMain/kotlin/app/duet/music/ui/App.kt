@@ -224,13 +224,26 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
                                   p.account?.status?.collectAsState()?.value?.takeIf { it.startsWith("Signed in as ") }?.removePrefix("Signed in as ")
                               },
                               shortcuts = listOfNotNull(graph.likes.list.collectAsState().value.takeIf { it.isNotEmpty() }?.let { l ->
-                                  app.duet.music.ui.home.HomeShortcut("liked", "Liked songs", l.first().artworkUrl) { pages += Page.Liked }
+                                  app.duet.music.ui.home.HomeShortcut(
+                                      "liked", "Liked songs", l.first().artworkUrl,
+                                      subtitle = "Playlist · " + songCount(l.size),
+                                      sourceIds = app.duet.music.ui.components.SourceMarks.of(l),
+                                  ) { pages += Page.Liked }
                               }) + graph.playlists.list.collectAsState().value.take(4).map { p ->
-                                  app.duet.music.ui.home.HomeShortcut("pl:" + p.id, p.name, p.tracks.firstOrNull()?.artworkUrl) { pages += Page.PlaylistPage(p.id) }
+                                  app.duet.music.ui.home.HomeShortcut(
+                                      "pl:" + p.id, p.name, p.tracks.firstOrNull()?.artworkUrl,
+                                      subtitle = "Playlist · " + songCount(p.tracks.size),
+                                      sourceIds = app.duet.music.ui.components.SourceMarks.of(p.tracks),
+                                  ) { pages += Page.PlaylistPage(p.id) }
                               } + recent.take(6).mapIndexed { i, t ->
-                                  app.duet.music.ui.home.HomeShortcut(t.key, t.title, t.artworkUrl) { graph.player.playAll(recent, i) }
+                                  app.duet.music.ui.home.HomeShortcut(
+                                      t.key, t.title, t.artworkUrl, subtitle = "Song · " + t.artist, sourceIds = listOf(t.sourceId),
+                                  ) { graph.player.playAll(recent, i) }
                               },
+                              // Only while nothing is loaded: once a song plays, the mini player already offers it.
+                              resume = recent.firstOrNull().takeIf { player.track == null },
                           ),
+                          onSeeAll = { tab = Tab.Library },
                           onStartRadio = { seed -> scope.launch { graph.player.playAll(graph.home.radioFor(seed), 0) } },
                           onCarMode = { pages += Page.Car },
                           onService = { homeOnly = it },
@@ -421,7 +434,8 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
                               onRemove = graph.downloads?.takeIf { !page.cached }?.let { d -> { t -> d.delete(t.key) } })
                       }
                       is Page.PlaylistPage -> app.duet.music.ui.library.PlaylistScreen(page.id, graph.playlists, graph.sources, player.track?.key,
-                          onPlay = graph.player::playAll, onBack = close, downloads = graph.downloads)
+                          onPlay = graph.player::playAll, onBack = close, downloads = graph.downloads,
+                          onAddToQueue = graph.player::addToQueue, playing = player.status == PlaybackStatus.Playing)
                       Page.Liked -> CollectionScreen(
                           app.duet.music.domain.Collection("local", "liked", app.duet.music.domain.SearchKind.Playlists, "Liked songs", "Songs you liked with the heart"),
                           graph.sources, player.track?.key, onPlay = graph.player::playAll, onBack = close,
@@ -756,8 +770,14 @@ private fun PlayerState.toMiniPlayerUi(sources: SourceRegistry): MiniPlayerUi? {
         isLoading = status == PlaybackStatus.Loading,
         progress = duration?.let { (positionMs.toFloat() / it).coerceIn(0f, 1f) },
         error = error?.takeIf { status == PlaybackStatus.Error }?.let { "Can't play: $it" },
+        artist = t.artist,
+        sourceIds = listOf(t.sourceId),
+        trackKey = t.key,
     )
 }
+
+/** "1 song" / "12 songs": the count with the right ending. */
+internal fun songCount(n: Int): String = if (n == 1) "1 song" else "$n songs"
 
 /** Songs played before that the cache holds completely (they play offline), newest first. */
 @Composable

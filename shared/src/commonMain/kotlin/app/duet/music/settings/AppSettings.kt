@@ -132,6 +132,26 @@ class AppSettings(private val store: Settings = Settings()) {
     /** Settings > Sound. */
     val sound = SoundSettings(store)
 
+    private val _crossfade = MutableStateFlow(store.getInt(KEY_CROSSFADE, 0))
+    /** Crossfade between songs, 0 to 12 seconds; 0 is off. */
+    val crossfadeSeconds: StateFlow<Int> = _crossfade.asStateFlow()
+    fun setCrossfadeSeconds(s: Int) {
+        val clamped = s.coerceIn(0, 12)
+        store.putInt(KEY_CROSSFADE, clamped)
+        _crossfade.value = clamped
+    }
+
+    private val choices = Choice.entries.associateWith { MutableStateFlow(store.getString(it.key, it.default)) }
+
+    /** The value of a multiple-choice setting (quality, where data saver applies). */
+    fun choice(c: Choice): StateFlow<String> = choices.getValue(c).asStateFlow()
+
+    fun setChoice(c: Choice, value: String) {
+        require(value in c.options) { "${c.name} has no option $value" }
+        store.putString(c.key, value)
+        choices.getValue(c).value = value
+    }
+
     private val _listenBrainzToken = MutableStateFlow(store.getString(KEY_LISTENBRAINZ, ""))
     /** Settings > Playback > ListenBrainz: the user's own token (listenbrainz.org/settings); empty = off. */
     val listenBrainzToken: StateFlow<String> = _listenBrainzToken.asStateFlow()
@@ -157,6 +177,7 @@ class AppSettings(private val store: Settings = Settings()) {
         private const val KEY_LOOK_VERSION = "app.lookVersion"
         private const val KEY_GUIDE_HIDDEN = "app.guideHidden"
         private const val KEY_HIDDEN_SECTIONS = "home.hiddenSections"
+        private const val KEY_CROSSFADE = "play.crossfadeSeconds"
     }
 }
 
@@ -179,7 +200,27 @@ enum class Flag(val key: String, val default: Boolean, val title: String, val de
     SourceLine("player.sourceLine", true, "Source and quality in the player", "The line that says which service plays the song and how well"),
     AutoPlayRadioInCar("auto.playFavouriteRadio", false, "Play a favourite station in the car", "When Android Auto connects and nothing is playing, start the favourite station you listened to last"),
     DownloadWifiOnly("downloads.wifiOnly", true, "Download on Wi-Fi only", "Saves your mobile data"),
+    DataSaver("net.dataSaver", false, "Data saver", "Lower quality and no video, to use less of your data"),
+    DownloadOverMobile("downloads.overMobile", false, "Download over mobile data", "Off: downloads wait for Wi-Fi"),
+    Gapless("play.gapless", true, "Gapless playback", "No silence between songs that run together"),
+    NormalizeVolume("play.normalize", true, "Normalize volume", "Plays every song at about the same loudness"),
+    AllowExplicit("play.allowExplicit", true, "Allow explicit content", "Off: songs marked explicit are skipped"),
+    AutoplayWhenQueueEnds("play.autoplay", true, "Autoplay when the queue ends", "Keeps going with similar songs instead of stopping"),
+    VideoPlayback("play.video", false, "Play video where there is one", "Uses a lot more data than audio"),
 }
+
+/**
+ * A setting with a short list of answers rather than on and off. The stored value is always one of [options].
+ */
+enum class Choice(val key: String, val title: String, val options: List<String>, val default: String) {
+    DataSaverWhere("net.dataSaverWhere", "Use data saver on", listOf("Mobile data only", "Wi-Fi and mobile data"), "Mobile data only"),
+    WifiQuality("net.wifiQuality", "Wi-Fi quality", QUALITIES, "Auto"),
+    MobileQuality("net.mobileQuality", "Mobile data quality", QUALITIES, "Auto"),
+    DownloadQuality("downloads.quality", "Download quality", QUALITIES, "High"),
+}
+
+/** The five steps every quality setting offers. */
+val QUALITIES = listOf("Auto", "Low", "Normal", "High", "Very high")
 
 class ExtensionSettings(private val store: Settings, private val prefix: String) {
     fun getBoolean(key: String, default: Boolean) = store.getBoolean(prefix + key, default)

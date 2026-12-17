@@ -262,7 +262,7 @@ private fun CollectionRow(c: Collection, sourceName: String, sourceColor: Color,
         Artwork(c.artworkUrl, diagonal(0xFF3A3A3A, 0xFF111111), size = DuetDimens.RowArt, radius = radius)
         Column(Modifier.weight(1f)) {
             Text(c.title, style = DuetType.RowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            SourceLine(listOf(c.subtitle, sourceName).filter { it.isNotBlank() }.joinToString(" · "))
+            SourceLine(c.subtitle, sourceIds = listOf(c.sourceId))
         }
         Icon(DuetIcons.ChevronRight, contentDescription = null, tint = DuetColors.TextDim, modifier = Modifier.size(18.dp))
     }
@@ -372,7 +372,7 @@ private fun ResultRow(track: Track, sourceName: String, sourceColor: Color, play
                 track.title, style = DuetType.RowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 color = if (playing) DuetColors.Accent else DuetColors.Text,
             )
-            SourceLine(listOf(label, track.artist, sourceName).filter { it.isNotBlank() }.joinToString(" · "))
+            SourceLine(listOf(label, track.artist).filter { it.isNotBlank() }.joinToString(" · "), sourceIds = listOf(track.sourceId))
         }
         IconButton(onClick = onAdd, modifier = Modifier.size(DuetDimens.MinTouchTarget.dp)) {
             Icon(DuetIcons.Add, contentDescription = "Add ${track.title} to Up next", tint = DuetColors.TextDim, modifier = Modifier.size(20.dp))
