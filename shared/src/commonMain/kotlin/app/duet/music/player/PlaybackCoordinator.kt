@@ -14,6 +14,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.random.Random
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 enum class PlaybackStatus { Idle, Loading, Playing, Paused, Ended, Error }
 
@@ -246,6 +249,8 @@ class PlaybackCoordinator(
 
     private fun stopAll() {
         job?.cancel()
+        prepareJob?.cancel()
+        prepared.clear()
         active?.stop()
         active = null
         _state.update { it.copy(status = PlaybackStatus.Idle, positionMs = 0, durationMs = null, error = null, quality = null) }
@@ -273,20 +278,15 @@ class PlaybackCoordinator(
         }
         job = scope.launch {
             try {
-                val playable = localCopy(track)?.let { Playable.Stream(it, quality = "Saved on this phone") }
-                    ?: standInPlayable(track)
-                    ?: if (isCached(track)) Playable.Stream(CACHED_URL + track.key, quality = "From cache", cacheKey = track.key)
-                    else (sources[track.sourceId] ?: error("Source ${track.sourceId} is not installed")).let { src -> src.resolve(track).let {
-                        // Live radio never ends: it has no key, so nothing tries to download or cache it as a song.
-                        if (it is Playable.Stream && Capability.LiveRadio !in src.manifest.capabilities) it.copy(cacheKey = track.key) else it
-                    }
-                    }
+                val playable = prepared.remove(item.id)?.takeIf { it.second.elapsedNow() < PREPARED_MAX_AGE }?.first
+                    ?: resolvePlayable(track)
                 val player = players.firstOrNull { it.canPlay(playable) } ?: error("No player can play this item")
                 if (active !== player) active?.stop()
                 active = player
                 _state.update { it.copy(quality = (playable as? Playable.Stream)?.quality) }
                 player.play(playable)
                 if (resumeAtMs > 0 && playable is Playable.Stream) player.seekTo(resumeAtMs)
+                prepareNext()
                 var ended = false
                 var advancedEarly = false
                 player.state.collect { s ->
@@ -336,6 +336,40 @@ class PlaybackCoordinator(
         }
     }
 
+    /** Everything needed to play [track]: a saved copy, its stand-in, the cache, or a fresh look-up. */
+    private suspend fun resolvePlayable(track: Track): Playable =
+        localCopy(track)?.let { Playable.Stream(it, quality = "Saved on this phone") }
+            ?: standInPlayable(track)
+            ?: if (isCached(track)) Playable.Stream(CACHED_URL + track.key, quality = "From cache", cacheKey = track.key)
+            else (sources[track.sourceId] ?: error("Source ${track.sourceId} is not installed")).let { src -> src.resolve(track).let {
+                // Live radio never ends: it has no key, so nothing tries to download or cache it as a song.
+                if (it is Playable.Stream && Capability.LiveRadio !in src.manifest.capabilities) it.copy(cacheKey = track.key) else it
+            }
+            }
+
+    /** The next song, looked up while this one plays, so it starts without waiting for its stream. */
+    private val prepared = mutableMapOf<Long, Pair<Playable, TimeMark>>()
+    private var prepareJob: Job? = null
+
+    private fun prepareNext() {
+        val s = _state.value
+        val next = s.queue.getOrNull(s.index + 1) ?: return
+        if (next.id in prepared) return
+        prepareJob?.cancel()
+        prepareJob = scope.launch {
+            try {
+                val playable = resolvePlayable(next.track)
+                // Keep a couple at most: a stream link goes stale, and only the next song is asked for.
+                if (prepared.size >= 2) prepared.remove(prepared.keys.first())
+                prepared[next.id] = playable to TimeSource.Monotonic.markNow()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // It is looked up again when it starts.
+            }
+        }
+    }
+
     /** The [standIn]'s stream (cached or resolved), or null to play [track] itself (no match, or it failed). */
     private suspend fun standInPlayable(track: Track): Playable.Stream? {
         try {
@@ -354,6 +388,8 @@ class PlaybackCoordinator(
 
     companion object {
         private const val RESTART_THRESHOLD_MS = 3_000L
+        /** A stream link looked up earlier than this may have expired: look it up again. */
+        private val PREPARED_MAX_AGE = 10.minutes
         /** Address of a song played from the cache only (never fetched: the cache answers by key). */
         const val CACHED_URL = "https://cache.duet.invalid/"
     }

@@ -33,8 +33,12 @@ class FakeSource(
     override val manifest = ExtensionManifest(id, shortName, "1", capabilities, ExtensionPermissions())
     override val accountStatus = "No account needed"
     override suspend fun search(query: String): List<Track> = failSearch?.let { throw IllegalStateException(it) } ?: results
-    override suspend fun resolve(track: Track): Playable =
-        failResolve?.let { throw IllegalStateException(it) } ?: Playable.Stream("https://${manifest.id}.test/${track.id}")
+    override suspend fun resolve(track: Track): Playable {
+        resolves++
+        return failResolve?.let { throw IllegalStateException(it) } ?: Playable.Stream("https://${manifest.id}.test/${track.id}")
+    }
+    /** How many times a song was looked up. */
+    var resolves = 0
 }
 
 class FakePlayer(private val accepts: (Playable) -> Boolean = { it is Playable.Stream }) : SourcePlayer {

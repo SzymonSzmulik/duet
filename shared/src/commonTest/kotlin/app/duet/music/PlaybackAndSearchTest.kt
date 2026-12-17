@@ -158,6 +158,20 @@ class PlaybackAndSearchTest {
     }
 
     @Test
+    fun theNextSongIsLookedUpWhileTheCurrentOnePlays() = runTest {
+        val player = FakePlayer()
+        val source = FakeSource("yt")
+        val c = PlaybackCoordinator(SourceRegistry(listOf(source)), listOf(player), childScope(), Random(1))
+        c.playAll(listOf(track("yt", "a"), track("yt", "b")), 0)
+        advanceUntilIdle()
+        assertEquals(2, source.resolves, "the next song is looked up before it starts")
+        c.next()
+        advanceUntilIdle()
+        assertEquals(2, source.resolves, "and is not looked up again when it starts")
+        assertEquals("b", c.currentId)
+    }
+
+    @Test
     fun cachedSongPlaysFromCacheWithoutResolving() = runTest {
         val player = FakePlayer()
         val source = FakeSource("yt", failResolve = "offline")
