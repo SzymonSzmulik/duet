@@ -104,7 +104,7 @@ sealed interface Page {
  */
 fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> = emptyList(), desktop: Boolean = false, commands: app.duet.music.ui.desktop.AppCommands? = null) {
     // v0.21: the owner's Look Studio look replaces Marquee (D63); move everyone on it once, with its white highlight.
-    androidx.compose.runtime.remember { app.duet.music.ui.theme.DuetStyles.first().let { graph.settings.resetLookOnce(5, it.id, it.accent) } }
+    androidx.compose.runtime.remember { app.duet.music.ui.theme.styleById("paper").let { graph.settings.resetLookOnce(6, it.id, it.accent) } }
     val accent by graph.settings.accent.collectAsState()
     val customLooks by graph.settings.customLooks.collectAsState()
     val styleId by graph.settings.style.collectAsState()

@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.lazy.LazyRow
@@ -101,12 +103,15 @@ fun HomeScreen(
     onStartRadio: (Track) -> Unit = {},
     onCarMode: () -> Unit = {},
 ) {
-    Box(Modifier.fillMaxSize()) {
+    val desktop = app.duet.music.ui.desktop.LocalDesktop.current
+    val side = if (desktop) 28.dp else 16.dp
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(contentPadding),
+        Modifier.fillMaxHeight().widthIn(max = if (desktop) 1280.dp else Dp.Infinity).fillMaxWidth()
+            .verticalScroll(rememberScrollState()).statusBarsPadding().padding(contentPadding),
         verticalArrangement = Arrangement.spacedBy(app.duet.music.ui.theme.LocalStyle.current.spacing.gap.dp),
     ) {
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(start = side, end = 8.dp, top = if (desktop) 20.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
             val header = app.duet.music.ui.theme.LocalStyle.current.homeHeader
             if (header == app.duet.music.ui.theme.HomeHeader.None) Spacer(Modifier.weight(1f))
             else Text(
@@ -115,7 +120,7 @@ fun HomeScreen(
                     app.duet.music.ui.theme.HomeHeader.Name -> ui.headline + (ui.userName?.let { ", $it" } ?: "")
                     else -> ui.headline
                 }),
-                style = DuetType.Display(32), maxLines = 2, modifier = Modifier.weight(1f),
+                style = DuetType.Display(if (desktop) 26 else 32), maxLines = 2, modifier = Modifier.weight(1f),
             )
             // Car mode lives in Settings; the header keeps only what everyone uses.
             AvatarButton(onProfile)
@@ -123,7 +128,7 @@ fun HomeScreen(
                 Icon(DuetIcons.Settings, contentDescription = "Settings", tint = DuetColors.Text, modifier = Modifier.size(22.dp))
             }
         }
-        if (ui.services.size > 1 && app.duet.music.ui.theme.LocalStyle.current.serviceSwitch) Box(Modifier.padding(horizontal = 16.dp)) { app.duet.music.ui.components.ServiceSwitch(ui.services, ui.only, onService) }
+        if (ui.services.size > 1 && app.duet.music.ui.theme.LocalStyle.current.serviceSwitch) Box(Modifier.padding(horizontal = side)) { app.duet.music.ui.components.ServiceSwitch(ui.services, ui.only, onService) }
 
         if (ui.shortcuts.size >= 2 && app.duet.music.ui.theme.LocalStyle.current.home == app.duet.music.ui.theme.HomeLayout.Tiles) Shortcuts(ui.shortcuts.take(6))
 
@@ -157,7 +162,7 @@ fun HomeScreen(
 
         // The last few songs as a plain list.
         if (ui.showRecent && ui.recent.size > 1) {
-            Column(Modifier.padding(horizontal = 16.dp)) {
+            Column(Modifier.padding(horizontal = side)) {
                 Text(DuetType.titled("Jump back in"), style = DuetType.SectionTitle, modifier = Modifier.padding(bottom = 6.dp))
                 ui.recent.take(5).forEachIndexed { i, t ->
                     Row(
@@ -196,8 +201,9 @@ fun HomeScreen(
 /** Small rectangles, two to a row: art on the left, the name beside it. Pressing one sinks it slightly. */
 @Composable
 private fun Shortcuts(items: List<HomeShortcut>) {
+    val cols = if (app.duet.music.ui.desktop.LocalDesktop.current) 4 else 2
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items.chunked(2).forEach { row ->
+        items.chunked(cols).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { s ->
                     val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
@@ -207,7 +213,7 @@ private fun Shortcuts(items: List<HomeShortcut>) {
                     )
                     Row(
                         Modifier.weight(1f).height(56.dp).graphicsLayer { scaleX = scale; scaleY = scale }
-                            .clip(duetShape(8)).background(Color.White.copy(alpha = 0.07f))
+                            .clip(duetShape(8)).background(DuetColors.Surface)
                             .clickable(interactionSource = press, indication = androidx.compose.material3.ripple(), role = Role.Button, onClick = s.onClick),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -291,10 +297,6 @@ private fun RadioCard(seed: Track, onClick: () -> Unit) {
         Box(Modifier.size(size.dp).clip(duetShape(12))) {
             Artwork(seed.artworkUrl, diagonal(0xFF2A2A2E, 0xFF151517), size = size, radius = 12)
             Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(tint.copy(alpha = 0.15f), tint.copy(alpha = 0.85f)))))
-            Text(
-                "RADIO", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White, letterSpacing = 1.sp,
-                modifier = Modifier.padding(10.dp).clip(duetShape(4)).background(Color.Black.copy(alpha = 0.35f)).padding(horizontal = 6.dp, vertical = 2.dp),
-            )
             Text(DuetType.titled(artist), style = DuetType.SectionTitle.copy(fontSize = 17.sp), color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.align(Alignment.BottomStart).padding(10.dp))
         }

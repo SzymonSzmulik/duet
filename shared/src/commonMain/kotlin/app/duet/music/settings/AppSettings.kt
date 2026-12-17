@@ -20,7 +20,7 @@ class AppSettings(private val store: Settings = Settings()) {
         _accent.value = argb
     }
 
-    private val _style = MutableStateFlow(store.getString(KEY_STYLE, "marquee"))
+    private val _style = MutableStateFlow(store.getString(KEY_STYLE, "paper"))
     /** Look of the whole app, a style id (see ui.theme.DuetStyles). */
     val style: StateFlow<String> = _style.asStateFlow()
 
@@ -144,7 +144,7 @@ class AppSettings(private val store: Settings = Settings()) {
         /** Accent choices (Settings > Look); the first is the default. */
         val ACCENTS = listOf(0xFFFF4E6AL, 0xFF8F7BFFL, 0xFFFFB84DL, 0xFF5EE0D0L)
         /** The default style's (Cinematic) own accent: gold. */
-        const val DEFAULT_ACCENT = 0xFFC9A46AL
+        const val DEFAULT_ACCENT = 0xFFECECEFL
         private const val KEY_ACCENT = "app.accent"
         private const val KEY_LISTENBRAINZ = "scrobble.listenbrainz.token"
         const val KEY_STYLE = "app.style"
@@ -153,7 +153,7 @@ class AppSettings(private val store: Settings = Settings()) {
         private const val KEY_SHOP_NAME = "shop.username"
         private const val KEY_SHOP_KEY = "shop.key"
         /** The first built-in style (ui.theme.DuetStyles). */
-        const val DEFAULT_STYLE = "studio"
+        const val DEFAULT_STYLE = "paper"
         private const val KEY_LOOK_VERSION = "app.lookVersion"
         private const val KEY_GUIDE_HIDDEN = "app.guideHidden"
         private const val KEY_HIDDEN_SECTIONS = "home.hiddenSections"

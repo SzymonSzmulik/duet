@@ -85,6 +85,8 @@ class ScreenshotTest {
             render("style-nothing-blue-player") { App(graph, initialPages = listOf(Page.NowPlaying)) }
             render("appearance") { App(graph, initialPages = listOf(Page.Settings, Page.SettingsGroup(app.duet.music.ui.settings.SettingsGroup.Appearance))) }
             // The desktop layout: sidebar and player bar around the same screens, in a 1180x760 window.
+            graph.settings.chooseStyle("paper", app.duet.music.ui.theme.styleById("paper").accent)
+            graph.settings.setLightMode(false)
             render("desktop-home", width = 2360, height = 1520) { App(graph, initialTab = Tab.Home, desktop = true) }
             render("desktop-style-editor", width = 2360, height = 1520) { App(graph, initialPages = listOf(Page.StyleEditor(null)), desktop = true) }
             render("desktop-search", width = 2360, height = 1520) { App(graph, initialTab = Tab.Search, desktop = true) }

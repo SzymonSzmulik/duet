@@ -24,6 +24,9 @@ import app.duet.music.resources.doto
 import app.duet.music.resources.figtree
 import app.duet.music.resources.manrope
 import app.duet.music.resources.archivo
+import app.duet.music.resources.satoshi_regular
+import app.duet.music.resources.satoshi_medium
+import app.duet.music.resources.satoshi_bold
 import app.duet.music.resources.spacegrotesk
 import app.duet.music.resources.spacemono_bold
 import app.duet.music.resources.spacemono_regular
@@ -47,7 +50,7 @@ val LocalTitleFamily = staticCompositionLocalOf<FontFamily> { FontFamily.Default
 
 /** Fonts a style can use, with what Settings calls them. */
 enum class StyleFont(val label: String) {
-    InstrumentSans("Instrument Sans"), Figtree("Figtree"), Manrope("Manrope"), Archivo("Archivo"),
+    Satoshi("Satoshi"), InstrumentSans("Instrument Sans"), Figtree("Figtree"), Manrope("Manrope"), Archivo("Archivo"),
     SpaceGrotesk("Space Grotesk"), SpaceMono("Space Mono"), Doto("Dot matrix"),
 }
 
@@ -188,6 +191,17 @@ data class DuetStyle(
 // Every style runs the same screens; only the look differs (D64, D65). The three built-in styles are the owner's
 // own Look Studio looks; people make more in the style editor (ui/settings/StyleEditor.kt).
 val DuetStyles = listOf(
+    // Paper (2026-12-17): the one stock look. Satoshi, warm near-black, flat ground, neutral white highlight,
+    // plain player background, rounded cover, filled play button, thick bar seek. Everything editable in the style editor.
+    DuetStyle(
+        "paper", "White", isLight = false, accent = 0xFFECECEF, onAccent = Color(0xFF111111),
+        ground = Color(0xFF111114), surface = Color(0xFF18181D), surfaceRaised = Color(0xFF222228), line = Color(0x17FFFFFF),
+        miniPlayerTint = Color(0xFF18181D), text = Color(0xFFF2F2F4), textDim = Color(0xFF8F8F99), textDimOnTint = Color(0xFFB0B0BA),
+        roundness = 1.05f, lookName = "Paper", font = StyleFont.Satoshi, titleFont = StyleFont.Satoshi,
+        textScale = 1.05f, songWash = 0f, bgEffect = BgEffect.Flat, accentEverywhere = true, home = HomeLayout.Tiles,
+        coverSize = 0.91f, play = PlayStyle.Filled, seek = SeekStyle.Bar, floatingTabs = true, tabLabels = true,
+        playerBackground = PlayerBackground.Ground, titleCentred = false,
+    ),
     // The owner's look (2026-11-19, D63): Instrument Sans in bold, a song-colour ground with a glow of the highlight
     // at the top, 18px corners, blurred-cover player, big outlined play button.
     DuetStyle(
@@ -538,6 +552,10 @@ fun instrumentSans(): FontFamily = FontFamily(
 /** A style's font as a family; Doto has a weight axis, Space Mono comes as regular and bold. */
 @Composable
 fun fontFamily(font: StyleFont): FontFamily = when (font) {
+    StyleFont.Satoshi -> FontFamily(
+        Font(Res.font.satoshi_regular, FontWeight.Normal), Font(Res.font.satoshi_medium, FontWeight.Medium), Font(Res.font.satoshi_bold, FontWeight.SemiBold),
+        Font(Res.font.satoshi_bold, FontWeight.Bold), Font(Res.font.satoshi_bold, FontWeight.ExtraBold),
+    )
     StyleFont.InstrumentSans -> instrumentSans()
     StyleFont.SpaceMono -> FontFamily(
         Font(Res.font.spacemono_regular, FontWeight.Normal), Font(Res.font.spacemono_regular, FontWeight.Medium),

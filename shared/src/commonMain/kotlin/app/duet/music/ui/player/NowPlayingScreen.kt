@@ -382,7 +382,7 @@ private fun SeekBar(state: PlayerState, onSeek: (Long) -> Unit, badge: String? =
                         x += step
                     }
                 } else {
-                    val h = if (style.seek == app.duet.music.ui.theme.SeekStyle.Line) 3.dp else 6.dp
+                    val h = if (style.seek == app.duet.music.ui.theme.SeekStyle.Line) 3.dp else 8.dp
                     Box(Modifier.fillMaxWidth().height(h).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = 0.2f))) {
                         Box(Modifier.fillMaxWidth(s.value.coerceIn(0f, 1f)).height(h).clip(RoundedCornerShape(3.dp)).background(played))
                     }
