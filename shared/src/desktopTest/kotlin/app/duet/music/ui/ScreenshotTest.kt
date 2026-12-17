@@ -84,6 +84,40 @@ class ScreenshotTest {
             render("style-nothing-blue-home") { App(graph, initialTab = Tab.Home) }
             render("style-nothing-blue-player") { App(graph, initialPages = listOf(Page.NowPlaying)) }
             render("appearance") { App(graph, initialPages = listOf(Page.Settings, Page.SettingsGroup(app.duet.music.ui.settings.SettingsGroup.Appearance))) }
+            // Every screen in the real app with the default Paper style (phone).
+            graph.settings.chooseStyle("paper", app.duet.music.ui.theme.styleById("paper").accent)
+            graph.settings.setLightMode(false)
+            val songs = kotlinx.coroutines.runBlocking { yt.search("") }
+            graph.player.playAll(songs, 0)
+            val pl = graph.playlists.create("Late Night Drive").also { graph.playlists.addAll(it.id, songs) }
+            val coll = app.duet.music.domain.Collection(ytId, "album-1", app.duet.music.domain.SearchKind.Albums, "Night Market", "Koi & Co.", null)
+            render("paper-home") { App(graph, initialTab = Tab.Home) }
+            render("paper-search") { App(graph, initialTab = Tab.Search) }
+            render("paper-library") { App(graph, initialTab = Tab.Library) }
+            render("paper-radio") { App(graph, initialTab = Tab.Radio) }
+            render("paper-player") { App(graph, initialPages = listOf(Page.NowPlaying)) }
+            render("paper-lyrics") { App(graph, initialPages = listOf(Page.Lyrics)) }
+            render("paper-playlist") { App(graph, initialPages = listOf(Page.PlaylistPage(pl.id))) }
+            render("paper-liked") { App(graph, initialPages = listOf(Page.Liked)) }
+            render("paper-history") { App(graph, initialPages = listOf(Page.History)) }
+            render("paper-stats") { App(graph, initialPages = listOf(Page.Stats)) }
+            render("paper-downloads") { App(graph, initialPages = listOf(Page.LocalPage(false))) }
+            render("paper-cache") { App(graph, initialPages = listOf(Page.LocalPage(true))) }
+            render("paper-collection") { App(graph, initialPages = listOf(Page.CollectionPage(coll))) }
+            render("paper-car") { App(graph, initialPages = listOf(Page.Car)) }
+            render("paper-sound") { App(graph, initialPages = listOf(Page.Sound)) }
+            render("paper-settings") { App(graph, initialPages = listOf(Page.Settings)) }
+            app.duet.music.ui.settings.SettingsGroup.entries.forEach { g ->
+                render("paper-settings-${g.name.lowercase()}") { App(graph, initialPages = listOf(Page.Settings, Page.SettingsGroup(g))) }
+            }
+            render("paper-source") { App(graph, initialPages = listOf(Page.Settings, Page.Source(ytId))) }
+            render("paper-style-editor") { App(graph, initialPages = listOf(Page.StyleEditor(null))) }
+            render("paper-theme-shop") { App(graph, initialPages = listOf(Page.ThemeShop)) }
+            graph.settings.setLightMode(true)
+            render("paper-light-home") { App(graph, initialTab = Tab.Home) }
+            render("paper-light-settings") { App(graph, initialPages = listOf(Page.Settings)) }
+            graph.settings.setLightMode(false)
+
             // The desktop layout: sidebar and player bar around the same screens, in a 1180x760 window.
             graph.settings.chooseStyle("paper", app.duet.music.ui.theme.styleById("paper").accent)
             graph.settings.setLightMode(false)
@@ -94,6 +128,15 @@ class ScreenshotTest {
             render("desktop-radio", width = 2360, height = 1520) { App(graph, initialTab = Tab.Radio, desktop = true) }
             render("desktop-settings", width = 2360, height = 1520) { App(graph, initialPages = listOf(Page.Settings), desktop = true) }
             render("desktop-player", width = 2360, height = 1520) { App(graph, initialTab = Tab.Home, initialPages = listOf(Page.NowPlaying), desktop = true) }
+            render("paper-desktop-home") { App(graph, initialTab = Tab.Home, desktop = true) }
+            render("paper-desktop-search") { App(graph, initialTab = Tab.Search, desktop = true) }
+            render("paper-desktop-library") { App(graph, initialTab = Tab.Library, desktop = true) }
+            render("paper-desktop-radio") { App(graph, initialTab = Tab.Radio, desktop = true) }
+            render("paper-desktop-player") { App(graph, initialPages = listOf(Page.NowPlaying), desktop = true) }
+            render("paper-desktop-playlist") { App(graph, initialPages = listOf(Page.PlaylistPage(pl.id)), desktop = true) }
+            render("paper-desktop-settings") { App(graph, initialPages = listOf(Page.Settings), desktop = true) }
+            render("paper-desktop-appearance") { App(graph, initialPages = listOf(Page.Settings, Page.SettingsGroup(app.duet.music.ui.settings.SettingsGroup.Appearance)), desktop = true) }
+            render("paper-desktop-style-editor") { App(graph, initialPages = listOf(Page.StyleEditor(null)), desktop = true) }
             // An ultrawide monitor (3440x1440 points).
             render("desktop-player-ultrawide", width = 3440, height = 1440) { App(graph, initialTab = Tab.Home, initialPages = listOf(Page.NowPlaying), desktop = true) }
             render("desktop-home-ultrawide", width = 3440, height = 1440) { App(graph, initialTab = Tab.Home, desktop = true) }
