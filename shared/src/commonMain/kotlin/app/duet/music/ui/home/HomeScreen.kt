@@ -122,8 +122,7 @@ fun HomeScreen(
                 }),
                 style = DuetType.Display(if (desktop) 26 else 32), maxLines = 2, modifier = Modifier.weight(1f),
             )
-            // Car mode lives in Settings; the header keeps only what everyone uses.
-            AvatarButton(onProfile)
+            // One plain Settings icon; the account lives inside Settings.
             IconButton(onClick = onSettings, modifier = Modifier.size(DuetDimens.MinTouchTarget.dp)) {
                 Icon(DuetIcons.Settings, contentDescription = "Settings", tint = DuetColors.Text, modifier = Modifier.size(22.dp))
             }

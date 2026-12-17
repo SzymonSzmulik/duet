@@ -176,12 +176,23 @@ fun PrimaryButton(label: String, onClick: () -> Unit, modifier: Modifier = Modif
 /** All / YT Music / Spotify: which service's music a screen shows, as plain words like every row of choices. */
 @Composable
 fun ServiceSwitch(services: List<Triple<String, String, Long>>, only: String?, onSelect: (String?) -> Unit) {
-    if (app.duet.music.ui.theme.LocalStyle.current.serviceChips) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        ServicePill("All", null, only == null) { onSelect(null) }
-        services.forEach { (id, name, colour) -> ServicePill(name, Color(colour), only == id) { onSelect(id) } }
-    } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Chip("All", only == null) { onSelect(null) }
-        services.forEach { (id, name, _) -> Chip(name, only == id) { onSelect(id) } }
+    // Segmented filter: All / YT Music / Spotify. One filled selected segment.
+    val shape = duetShape(999)
+    Row(
+        Modifier.clip(shape).background(DuetColors.Surface).padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        @Composable fun segment(label: String, id: String?) {
+            val selected = only == id
+            Box(
+                Modifier.height(36.dp).clip(duetShape(999)).background(if (selected) DuetColors.Accent else Color.Transparent)
+                    .selectable(selected, role = Role.RadioButton) { onSelect(id) }.padding(horizontal = 14.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text(label, style = DuetType.Chip, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                color = if (selected) DuetColors.OnAccent else DuetColors.TextDim, maxLines = 1) }
+        }
+        segment("All", null)
+        services.forEach { (id, name, _) -> segment(name, id) }
     }
 }
 

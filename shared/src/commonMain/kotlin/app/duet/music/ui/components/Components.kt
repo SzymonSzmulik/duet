@@ -201,7 +201,7 @@ fun TabBar(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier
     val style = app.duet.music.ui.theme.LocalStyle.current
     // Floating: a rounded see-through bar inset from the edges (Look Studio "Floating bar").
     val bar = if (style.floatingTabs) Modifier.padding(start = 32.dp, end = 32.dp, bottom = 10.dp).fillMaxWidth().height(50.dp)
-        .clip(duetShape(12)).background(if (style.isLight) Color(0xE6FFFFFF) else Color(0xD91C1C20)).border(1.dp, DuetColors.Line, duetShape(12)).padding(horizontal = 8.dp)
+        .clip(duetShape(12)).background(if (style.isLight) Color(0xE6FFFFFF) else Color(0xD91C1C20)).padding(horizontal = 8.dp)
         else Modifier.fillMaxWidth().height(DuetDimens.TabBarHeight.dp).padding(horizontal = 12.dp, vertical = 6.dp)
     Row(
         modifier.then(bar),
@@ -211,7 +211,7 @@ fun TabBar(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier
         Tab.entries.forEach { tab ->
             val active = tab == selected
             // Icons only; the open tab is bright, the rest dim.
-            val tint by androidx.compose.animation.animateColorAsState(if (!active) DuetColors.TextDim else if (style.accentEverywhere) DuetColors.Accent else DuetColors.Text, label = "tab")
+            val tint by androidx.compose.animation.animateColorAsState(if (!active) DuetColors.TextDim else DuetColors.Accent, label = "tab")
             Box(
                 Modifier.weight(1f).fillMaxHeight().clip(duetShape(12))
                     .clickable(role = Role.Tab, onClickLabel = tab.label) { onSelect(tab) }
