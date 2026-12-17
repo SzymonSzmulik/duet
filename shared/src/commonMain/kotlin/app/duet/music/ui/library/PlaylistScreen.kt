@@ -37,6 +37,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import app.duet.music.domain.Track
 import app.duet.music.extension.SourceRegistry
@@ -75,11 +77,26 @@ fun PlaylistScreen(
     if (adding) AddSongsSheet(sources, have = p.tracks.mapTo(HashSet()) { it.key }, onAdd = { playlists.add(id, it) }, onDismiss = { adding = false })
     if (renaming) NameDialog("Rename playlist", p.name, onDone = { playlists.rename(id, it); renaming = false }, onDismiss = { renaming = false })
 
-    PageScaffold(p.name, onBack, subtitle = "Your playlist · " + if (p.tracks.size == 1) "1 song" else "${p.tracks.size} songs", scroll = false) {
+    val totalMin = (p.tracks.sumOf { it.durationMs ?: 0L } / 60_000L).toInt()
+    val meta = "Duet · " + (if (p.tracks.size == 1) "1 song" else "${p.tracks.size} songs") + if (totalMin > 0) " · ${totalMin} min" else ""
+    PageScaffold(p.name, onBack, subtitle = meta, scroll = false) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
             item {
                 Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Artwork(p.tracks.firstOrNull()?.artworkUrl, diagonal(0xFF3A3A3A, 0xFF111111), size = 96, radius = 10)
+                    // Cover: 2x2 mosaic of the first four tracks (or a placeholder when empty).
+                    Box(Modifier.size(96.dp).clip(duetShape(12)).background(DuetColors.Surface)) {
+                        val cover = p.tracks.take(4)
+                        if (cover.isEmpty()) Artwork(null, diagonal(0xFF3A3A3A, 0xFF111111), size = 96, radius = 12)
+                        else Column(Modifier.fillMaxSize()) {
+                            cover.chunked(2).forEachIndexed { rowIdx, row ->
+                                Row(Modifier.weight(1f)) {
+                                    row.forEach { t -> Artwork(t.artworkUrl, diagonal(0xFF2A2622, 0xFF141210), size = 48, radius = 0) }
+                                    if (row.size == 1) Spacer(Modifier.size(48.dp))
+                                }
+                            }
+                            if (cover.size <= 2) Spacer(Modifier.weight(1f))
+                        }
+                    }
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (p.tracks.isNotEmpty()) PrimaryButton("Play", onClick = { onPlay(p.tracks, 0) })
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
