@@ -318,8 +318,8 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
                               t.key, t.title, t.artworkUrl, subtitle = "Song · " + t.artist, sourceIds = listOf(t.sourceId),
                           ) { graph.player.playAll(recent, i) }
                       }
-                      val shortcuts = (listOfNotNull(artistShortcut, albumShortcut, servicePlaylistShortcut, likedShortcut) + duetShortcuts + recentShortcuts)
-                          .distinctBy { it.key }.take(4)
+                      val shortcuts = (duetShortcuts + listOfNotNull(likedShortcut, artistShortcut, albumShortcut, servicePlaylistShortcut) + recentShortcuts)
+                          .distinctBy { it.key }.take(6)
                       HomeScreen(
                           ui = HomeUi(
                               greetingFor(currentHour()), recent, saved, shelves,
@@ -535,7 +535,7 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
                           onPlay = graph.player::playAll, onBack = close, downloads = graph.downloads,
                           onAddToQueue = graph.player::addToQueue, playing = player.status == PlaybackStatus.Playing)
                       Page.Liked -> CollectionScreen(
-                          app.duet.music.domain.Collection("local", "liked", app.duet.music.domain.SearchKind.Playlists, "Liked songs", "You"),
+                          app.duet.music.domain.Collection("local", "liked", app.duet.music.domain.SearchKind.Playlists, "Liked Songs", "You"),
                           graph.sources, player.track?.key, onPlay = graph.player::playAll, onBack = close,
                           preloaded = graph.likes.list.collectAsState().value, onRemove = graph::unlike, askBeforeRemove = false,
                           downloads = graph.downloads,
@@ -550,10 +550,14 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
                           )
                       }
                       Page.Stats -> {
-                          graph.history.counts.collectAsState().value // recompose when a play is counted
+                          val counts = graph.history.counts.collectAsState().value // recompose when a play is counted
+                          val recent = graph.history.recent.collectAsState().value
                           app.duet.music.ui.library.StatsScreen(
                               songs = graph.history.topSongs(20, skipSource = app.duet.music.sources.radio.RadioProvider.ID),
-                              artists = graph.history.topArtists(10, skipSource = app.duet.music.sources.radio.RadioProvider.ID),
+                              artists = recent.filter { it.sourceId != app.duet.music.sources.radio.RadioProvider.ID && it.artist.isNotBlank() }
+                                  .groupBy { it.artist }
+                                  .map { (name, tracks) -> name to tracks.sumOf { counts[it.key] ?: 1 } }
+                                  .filter { it.first.isNotBlank() }.sortedByDescending { it.second }.take(10),
                               playingKey = player.track?.key, onPlay = graph.player::playAll, onBack = close,
                           )
                       }
@@ -648,6 +652,7 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
                 signedIn = source?.account?.signedIn?.collectAsState()?.value == true,
                 onPick = { where -> graph.like(t, where); likeTrack = null },
                 onDismiss = { likeTrack = null },
+                autoDownloadAppLikes = graph.settings.flag(Flag.AutoDownloadAppLikes).collectAsState().value,
             )
         }
         // The interactive tour, over the real screen each step opens.
@@ -710,7 +715,7 @@ private fun TrackMenu(graph: DuetGraph, t: Track, onDismiss: () -> Unit, onOpenA
         }
         if (!live) {
             val liked = graph.likes.isLiked(t)
-            item(if (liked) DuetIcons.HeartFilled else DuetIcons.Heart, if (liked) "Remove from Liked songs" else "Like") { onLike(t); onDismiss() }
+            item(if (liked) DuetIcons.HeartFilled else DuetIcons.Heart, if (liked) "Remove from Liked Songs" else "Like") { onLike(t); onDismiss() }
         }
         item(DuetIcons.Next, "Play next") { graph.player.playNext(t); onDismiss() }
         if (!live) item(DuetIcons.Library, "Add to playlist") { picking = true }

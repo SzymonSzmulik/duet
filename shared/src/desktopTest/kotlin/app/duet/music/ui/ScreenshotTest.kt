@@ -8,6 +8,8 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Density
 import app.duet.music.DuetGraph
+import app.duet.music.FakeCache
+import app.duet.music.FakeDownloads
 import app.duet.music.FakePlayer
 import app.duet.music.FakeSource
 import app.duet.music.extension.SourceRegistry
@@ -49,10 +51,10 @@ class ScreenshotTest {
     // Two services, so the All / YT Music / Spotify filter and the split source dots all show up in a shot.
     // Same artists, albums and playlists as the HTML mockup fixtures; durations 2:39 to 4:02.
     private val yt = FakeSource(
-        ytId, shortName = "YT Music", color = 0xFFFF2D3F, signedInAccount = true,
+        ytId, shortName = "YT Music", color = 0xFFFF2D3F, signedInAccount = true, accountName = "Szymon Szmulik",
         results = listOf(
             track(ytId, "1", "Teeth", "Marlowe Finch", album = "Hollow Teeth", durationMs = 222_000),
-            track(ytId, "2", "teeth · slowed", "Marlowe Finch", album = "Hollow Teeth", durationMs = 242_000),
+            track(ytId, "2", "teeth · slowed", "Marlowe Finch", album = "Hollow Teeth", durationMs = 202_000),
             track(ytId, "3", "Paper Lanterns", "Koi & Co.", album = "Night Market", durationMs = 178_000),
             track(ytId, "4", "Warm & Slow", "Koi & Co.", album = "Night Market", durationMs = 197_000),
         ),
@@ -72,7 +74,7 @@ class ScreenshotTest {
         ),
     )
     private val sp = FakeSource(
-        spId, shortName = "Spotify", color = 0xFF1ED760, signedInAccount = true,
+        spId, shortName = "Spotify", color = 0xFF1ED760, signedInAccount = true, accountName = "szymon.k",
         results = listOf(
             track(spId, "1", "Solstice", "Night Signal", album = "Low Light", durationMs = 208_000),
             track(spId, "2", "Late Night Drive", "Night Signal", album = "Low Light", durationMs = 231_000),
@@ -97,7 +99,10 @@ class ScreenshotTest {
         val scope = CoroutineScope(Dispatchers.Unconfined)
         try {
             val store = MapSettings()
+            val downloads = FakeDownloads()
+            val cache = FakeCache()
             val graph = DuetGraph(SourceRegistry(listOf(yt, sp)), listOf(FakePlayer(initialPositionMs = 68_000)), scope, AppSettings(store), "0.2.0",
+                downloads = downloads, cache = cache,
                 likes = app.duet.music.library.LikedSongs(store),
                 history = app.duet.music.player.PlayHistory(store),
                 playlists = app.duet.music.library.Playlists(store),
@@ -154,9 +159,22 @@ class ScreenshotTest {
                 )
             }
             songs.forEach { graph.likes.addDuet(it); graph.history.add(it) }
-            val pl = graph.playlists.create("Late Night Drive").also { graph.playlists.addAll(it.id, songs) }
-            graph.playlists.create("Warm & Slow").also { graph.playlists.addAll(it.id, songs.take(4)) }
-            graph.playlists.create("Focus Flow").also { graph.playlists.addAll(it.id, songs.drop(2)) }
+            val spSeven = songs.filter { it.sourceId == spId } + listOf(
+                track(spId, "pl-sp-1", "Midnight Rain", "Night Signal", album = "Low Light", durationMs = 188_000, explicit = true),
+                track(spId, "pl-sp-2", "Paper Streets", "Hale Verdant", durationMs = 171_000),
+                track(spId, "pl-sp-3", "Neon Signs", "Night Signal", album = "Low Light", durationMs = 199_000),
+                track(spId, "pl-sp-4", "Golden Hour", "Hale Verdant", durationMs = 205_000),
+            )
+            val ytSeven = songs.filter { it.sourceId == ytId } + listOf(
+                track(ytId, "pl-yt-1", "Night Market", "Koi & Co.", album = "Night Market", durationMs = 181_000),
+                track(ytId, "pl-yt-2", "Slow Tide", "Marlowe Finch", album = "Hollow Teeth", durationMs = 194_000),
+                track(ytId, "pl-yt-3", "Streetlights", "Night Signal", album = "Low Light", durationMs = 201_000),
+            )
+            val pl = graph.playlists.create("Late Night Drive").also { graph.playlists.addAll(it.id, spSeven) }
+            graph.playlists.create("Warm & Slow").also { graph.playlists.addAll(it.id, ytSeven) }
+            graph.playlists.create("Focus Flow").also { graph.playlists.addAll(it.id, spSeven.take(3) + ytSeven.take(4)) }
+            downloads.saved.value = spSeven.take(2)
+            cache.cachedKeys.value = songs.take(3).map { it.key }.toSet()
             val coll = app.duet.music.domain.Collection(ytId, "album-1", app.duet.music.domain.SearchKind.Albums, "Night Market", "Koi & Co.", null)
             render("paper-home") { App(graph, intro = false, initialTab = Tab.Home) }
             render("paper-search") { App(graph, intro = false, initialTab = Tab.Search) }

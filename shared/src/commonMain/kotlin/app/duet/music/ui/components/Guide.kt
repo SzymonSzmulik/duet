@@ -229,17 +229,25 @@ fun ServiceSwitch(services: List<Triple<String, String, Long>>, only: String?, o
         Modifier.clip(shape).background(DuetColors.Surface).padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        @Composable fun segment(label: String, id: String?) {
+        @Composable fun segment(label: String, id: String?, dotColor: Color?) {
             val selected = only == id
-            Box(
-                Modifier.height(36.dp).clip(duetShape(999)).background(if (selected) DuetColors.Accent else Color.Transparent)
+            Row(
+                Modifier.height(36.dp).clip(duetShape(999)).background(if (selected) DuetColors.SurfaceRaised else Color.Transparent)
                     .selectable(selected, role = Role.RadioButton) { onSelect(id) }.padding(horizontal = 14.dp),
-                contentAlignment = Alignment.Center,
-            ) { Text(label, style = DuetType.Chip, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                color = if (selected) DuetColors.OnAccent else DuetColors.TextDim, maxLines = 1) }
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (dotColor == null) SourceDot(listOf("ytmusic", "spotify"), size = 8)
+                else Box(Modifier.size(8.dp).clip(CircleShape).background(dotColor))
+                Text(label, style = DuetType.Chip, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    color = if (selected) DuetColors.Text else DuetColors.TextDim, maxLines = 1)
+            }
         }
-        segment("All", null)
-        services.forEach { (id, name, _) -> segment(name, id) }
+        segment("All", null, null)
+        services.forEach { (id, name, color) ->
+            val dot = SourceMarks.colorOf(id) ?: color.takeIf { it != 0L }?.let { Color(it) } ?: DuetColors.TextDim
+            segment(name, id, dot)
+        }
     }
 }
 

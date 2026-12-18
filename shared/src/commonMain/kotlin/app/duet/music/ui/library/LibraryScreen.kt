@@ -117,7 +117,7 @@ fun LibraryScreen(
         if (ui.services.size > 1) item { Box(Modifier.padding(vertical = 10.dp)) { ServiceSwitch(ui.services, ui.only, onService) } }
         ui.error?.let { msg -> item { Text(msg, style = DuetType.RowSub, color = DuetColors.Text, modifier = Modifier.padding(vertical = 6.dp)) } }
 
-        if (likedCount > 0) item { LocalRow(DuetIcons.HeartFilled, "Liked songs", songs(likedCount), onOpenLiked) }
+        if (likedCount > 0) item { LocalRow(DuetIcons.HeartFilled, "Liked Songs", songs(likedCount), onOpenLiked) }
         // Only rows with something in them: a new user sees playlists and sign-in, not four empty lists.
         if (ui.downloadedCount > 0) item { LocalRow(DuetIcons.Download, "Downloaded", songs(ui.downloadedCount), onOpenDownloaded) }
         if (ui.cachedCount > 0) item { LocalRow(DuetIcons.Library, "Played offline", songs(ui.cachedCount) + " kept on this phone", onOpenCached) }

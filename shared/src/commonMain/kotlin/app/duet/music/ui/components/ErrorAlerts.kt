@@ -157,18 +157,21 @@ private fun ErrorBanner(alert: ErrorAlert, onDismiss: (Long) -> Unit) {
                 modifier = Modifier.padding(top = 4.dp).clip(duetShape(4)).background(Color.White.copy(alpha = 0.09f)).padding(horizontal = 5.dp, vertical = 1.dp),
             )
         }
-        if (alert.actionLabel != null && alert.onAction != null) Box(
-            Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.06f)).border(1.dp, neutral, CircleShape)
-                .clickable(role = Role.Button) { alert.onAction() }.padding(horizontal = 14.dp, vertical = 8.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(alert.actionLabel, style = DuetType.Chip.copy(fontSize = 13.sp), color = DuetColors.Text)
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (alert.actionLabel != null && alert.onAction != null) AlertSmallButton(alert.actionLabel) { alert.onAction() }
+            AlertSmallButton("✕", contentDescription = "Dismiss") { onDismiss(alert.id) }
         }
-        Box(
-            Modifier.size(32.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = "Dismiss") { onDismiss(alert.id) },
-            contentAlignment = Alignment.Center,
-        ) {
-            Text("✕", style = DuetType.Chip.copy(fontSize = 14.sp), color = DuetColors.TextDim)
-        }
+    }
+}
+
+@Composable
+private fun AlertSmallButton(label: String, contentDescription: String = label, onClick: () -> Unit) {
+    Box(
+        Modifier.clip(duetShape(6)).background(Color.White.copy(alpha = 0.14f))
+            .clickable(role = Role.Button, onClickLabel = contentDescription, onClick = onClick)
+            .padding(horizontal = 7.dp, vertical = 5.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, style = DuetType.Chip.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold), color = Color.White, maxLines = 1)
     }
 }

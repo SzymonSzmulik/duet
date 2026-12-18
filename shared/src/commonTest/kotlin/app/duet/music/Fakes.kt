@@ -2,6 +2,7 @@ package app.duet.music
 
 import app.duet.music.domain.Collection
 import app.duet.music.domain.Track
+import app.duet.music.downloads.Downloads
 import app.duet.music.extension.ExtensionManifest
 import app.duet.music.extension.ExtensionPermissions
 import app.duet.music.extension.Playable
@@ -27,11 +28,13 @@ class FakeSource(
     signedOutNeeded: Boolean? = null,
     /** A signed-in account (for likes and playlists); false leaves the source without an account unless [signedOutNeeded] is set. */
     signedInAccount: Boolean = false,
+    /** The name shown after "Signed in as". */
+    private val accountName: String = "Test",
     private val failLike: Boolean = false,
 ) : SourceProvider {
     override val account: app.duet.music.extension.SourceAccount? = if (signedInAccount || signedOutNeeded != null) {
         object : app.duet.music.extension.SourceAccount {
-            override val status = kotlinx.coroutines.flow.MutableStateFlow(if (signedInAccount) "Signed in as Test" else "Not signed in")
+            override val status = kotlinx.coroutines.flow.MutableStateFlow(if (signedInAccount) "Signed in as $accountName" else "Not signed in")
             override val signedIn = kotlinx.coroutines.flow.MutableStateFlow(signedInAccount)
             override val neededToPlay = signedOutNeeded ?: false
             override fun signIn() { signedIn.value = true }
@@ -84,3 +87,20 @@ fun track(
     source: String, id: String, title: String = "Song $id", artist: String = "Artist",
     album: String? = null, artworkUrl: String? = null, durationMs: Long = 134_000, explicit: Boolean = false,
 ) = Track(sourceId = source, id = id, title = title, artist = artist, album = album, artworkUrl = artworkUrl, durationMs = durationMs, explicit = explicit)
+
+class FakeDownloads(initial: List<Track> = emptyList(), private val bytes: Long = 12_000_000) : Downloads {
+    override val saved = MutableStateFlow(initial)
+    override val inProgress = MutableStateFlow<Map<String, Float>>(emptyMap())
+    override val lastError = MutableStateFlow<String?>(null)
+    override fun download(track: Track) { saved.value = listOf(track) + saved.value.filter { it.key != track.key } }
+    override fun delete(trackKey: String) { saved.value = saved.value.filter { it.key != trackKey } }
+    override fun deleteAll() { saved.value = emptyList() }
+    override fun localUri(trackKey: String): String? = saved.value.firstOrNull { it.key == trackKey }?.let { "file://${it.id}" }
+    override fun bytesUsed(): Long = bytes
+}
+
+class FakeCache(initial: Set<String> = emptySet(), private val bytes: Long = 8_000_000) : app.duet.music.library.MediaCache {
+    override val cachedKeys = MutableStateFlow(initial)
+    override fun bytesUsed(): Long = bytes
+    override fun clear() { cachedKeys.value = emptySet() }
+}

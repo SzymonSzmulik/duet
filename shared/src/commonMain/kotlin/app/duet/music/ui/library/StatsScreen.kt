@@ -19,7 +19,6 @@ import app.duet.music.domain.Track
 import app.duet.music.ui.components.Artwork
 import app.duet.music.ui.components.EmptyState
 import app.duet.music.ui.components.PageScaffold
-import app.duet.music.ui.components.diagonal
 import app.duet.music.ui.components.trackClick
 import app.duet.music.ui.theme.DuetColors
 import app.duet.music.ui.theme.DuetIcons
@@ -52,7 +51,7 @@ fun StatsScreen(songs: List<Pair<Track, Int>>, artists: List<Pair<String, Int>>,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Text(DuetType.titled("${i + 1}"), style = DuetType.Display(16), color = DuetColors.TextDim, modifier = Modifier.width(24.dp))
-                    Artwork(t.artworkUrl, diagonal(0xFF2A2622, 0xFF141210), size = 44, radius = 6)
+                    Artwork(t.artworkUrl, seed = t.key, size = 44, radius = 6)
                     Column(Modifier.weight(1f)) {
                         Text(t.title, style = DuetType.RowTitle.copy(fontSize = 14.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
                             color = if (t.key == playingKey) DuetColors.Accent else DuetColors.Text)

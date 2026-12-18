@@ -144,26 +144,29 @@ fun HomeScreen(
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
     Column(
         Modifier.fillMaxHeight().widthIn(max = if (desktop) 1280.dp else Dp.Infinity).fillMaxWidth()
-            .verticalScroll(rememberScrollState()).statusBarsPadding().padding(contentPadding),
+            .verticalScroll(rememberScrollState()).statusBarsPadding().padding(contentPadding).padding(bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(sectionGap),
     ) {
-        Row(Modifier.fillMaxWidth().padding(start = side, end = 8.dp, top = if (desktop) 20.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            val header = app.duet.music.ui.theme.LocalStyle.current.homeHeader
-            if (header == app.duet.music.ui.theme.HomeHeader.None) Spacer(Modifier.weight(1f))
-            else Text(
-                DuetType.titled(when (header) {
-                    app.duet.music.ui.theme.HomeHeader.Title -> "Home"
-                    app.duet.music.ui.theme.HomeHeader.Name -> ui.headline + (ui.userName?.let { ", $it" } ?: "")
-                    else -> ui.headline
-                }),
-                style = DuetType.Display(if (desktop) 26 else 23), maxLines = 2, modifier = Modifier.weight(1f),
-            )
-            // One plain Settings icon; the account lives inside Settings.
-            IconButton(onClick = onSettings, modifier = Modifier.size(DuetDimens.MinTouchTarget.dp)) {
-                Icon(DuetIcons.Settings, contentDescription = "Settings", tint = DuetColors.Text, modifier = Modifier.size(22.dp))
+        // Header and service filter stay one block, so section gaps only separate real sections.
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (desktop) 12.dp else 10.dp)) {
+            Row(Modifier.fillMaxWidth().padding(start = side, end = 8.dp, top = if (desktop) 20.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                val header = app.duet.music.ui.theme.LocalStyle.current.homeHeader
+                if (header == app.duet.music.ui.theme.HomeHeader.None) Spacer(Modifier.weight(1f))
+                else Text(
+                    DuetType.titled(when (header) {
+                        app.duet.music.ui.theme.HomeHeader.Title -> "Home"
+                        app.duet.music.ui.theme.HomeHeader.Name -> ui.headline + (ui.userName?.let { ", $it" } ?: "")
+                        else -> ui.headline
+                    }),
+                    style = DuetType.Display(if (desktop) 26 else 23), maxLines = 2, modifier = Modifier.weight(1f),
+                )
+                // One plain Settings icon; the account lives inside Settings.
+                IconButton(onClick = onSettings, modifier = Modifier.size(DuetDimens.MinTouchTarget.dp)) {
+                    Icon(DuetIcons.Settings, contentDescription = "Settings", tint = DuetColors.Text, modifier = Modifier.size(22.dp))
+                }
             }
+            if (ui.services.size > 1 && app.duet.music.ui.theme.LocalStyle.current.serviceSwitch) Box(Modifier.padding(horizontal = side)) { app.duet.music.ui.components.ServiceSwitch(ui.services, ui.only, onService) }
         }
-        if (ui.services.size > 1 && app.duet.music.ui.theme.LocalStyle.current.serviceSwitch) Box(Modifier.padding(horizontal = side)) { app.duet.music.ui.components.ServiceSwitch(ui.services, ui.only, onService) }
 
         // The design's order, top to bottom: pick up where you left off, your mixes, jump back in, recently
         // played. Everything the services add sits after those, so the page opens the same way every time.
@@ -182,9 +185,9 @@ fun HomeScreen(
                 HomeShortcut(t.key, t.title, t.artworkUrl, t.artist, listOf(t.sourceId)) { onPlay(ui.recent, i) }
             }
         }
-        if (ui.showRecent && jump.size > 1) JumpBackIn(jump.take(6), side, onSeeAll?.let { { it("Jump back in") } })
+        if (ui.showJumpBackIn && jump.size > 1) JumpBackIn(jump.take(6), side, onSeeAll?.let { { it("Jump back in") } })
 
-        if (ui.showJumpBackIn && ui.recent.isNotEmpty()) Shelf("Recently played", onSeeAll?.let { { it("Recently played") } }) {
+        if (ui.showRecent && ui.recent.isNotEmpty()) Shelf("Recently played", onSeeAll?.let { { it("Recently played") } }) {
             items(ui.recent.take(12).size) { i -> SongCard(ui.recent[i]) { onPlay(ui.recent, i) } }
         }
 

@@ -108,7 +108,7 @@ fun StyleEditor(settings: AppSettings, editing: CustomLook?, onClose: () -> Unit
         ?: settings.customLooks.value.firstOrNull { it.id == current.id }?.base ?: DuetStyles.first().id
     var base by rememberSaveable { mutableStateOf(startBase) }
     var accent by rememberSaveable { mutableStateOf(editing?.accent ?: settings.accent.value) }
-    var name by rememberSaveable { mutableStateOf(editing?.name ?: "") }
+    var name by rememberSaveable { mutableStateOf(editing?.name ?: "Default") }
     var editKey by rememberSaveable { mutableStateOf(editing?.id ?: "") }
     val editId = editKey.ifEmpty { null }
     var changes by remember { mutableStateOf(editing?.changes ?: settings.customLooks.value.firstOrNull { it.id == current.id }?.changes.orEmpty()) }
@@ -123,12 +123,6 @@ fun StyleEditor(settings: AppSettings, editing: CustomLook?, onClose: () -> Unit
 
     fun lookFrom(id: String?) = CustomLook(id ?: (CustomLook.ID_PREFIX + Random.nextLong(1L shl 40).toString(36)),
         CustomLook.cleanName(name.ifBlank { "My style" }), base, accent, LookKnob.entries.associate { it.name to it.valueIn(nowStyle) })
-    fun save() {
-        val look = lookFrom(editId)
-        settings.saveCustomLook(look)
-        settings.chooseStyle(look.id, look.accent)
-        onClose()
-    }
     fun saveAsNew() {
         val look = lookFrom(null)
         settings.saveCustomLook(look)
@@ -146,33 +140,23 @@ fun StyleEditor(settings: AppSettings, editing: CustomLook?, onClose: () -> Unit
         Row(Modifier.padding(start = 4.dp, top = 8.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) { Icon(DuetIcons.Back, contentDescription = "Close without saving", tint = DuetColors.Text) }
             Text(DuetType.titled(if (editId == null) "Style" else "Edit style"), style = DuetType.ScreenTitle.copy(fontSize = 22.sp), modifier = Modifier.weight(1f))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.clip(duetShape(8)).border(1.dp, DuetColors.Line, duetShape(8))
-                        .selectable(false, role = Role.Button, onClick = { resetToDefault() }).padding(horizontal = 9.dp, vertical = 7.dp),
-                ) { Text("Reset to Default", style = DuetType.RowSub.copy(fontSize = 11.sp), color = DuetColors.Text) }
-                StepButton("Save", filled = true) { save() }
-            }
+            Box(
+                Modifier.clip(duetShape(8)).border(1.dp, DuetColors.Line, duetShape(8))
+                    .selectable(false, role = Role.Button, onClick = { resetToDefault() }).padding(horizontal = 9.dp, vertical = 7.dp),
+            ) { Text("Reset to Default", style = DuetType.RowSub.copy(fontSize = 11.sp), color = DuetColors.Text) }
         }
         // On a computer the preview and the settings sit side by side, each scrolling on its own.
         val wide = app.duet.music.ui.desktop.LocalDesktop.current
         val options: @Composable () -> Unit = {
             Spacer(Modifier.height(4.dp))
-            EditorSection("Start from") {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    app.duet.music.ui.theme.StyleTemplates.forEach { st ->
-                        val label = if (st.id == AppSettings.DEFAULT_STYLE) "Default" else st.lookName
-                        Chip(label, editId == null && st.id == base && changes.isEmpty()) { base = st.id; changes = emptyMap(); accent = st.accent; editKey = "" }
-                    }
-                }
+            EditorSection("Your styles") {
                 if (savedLooks.isNotEmpty()) {
-                    Text("Your styles", style = DuetType.RowSub, color = DuetColors.TextDim)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         savedLooks.forEach { look -> Chip(look.name, editId == look.id) { loadLook(look) } }
                     }
                 }
                 OutlinedTextField(
-                    name, { name = it.take(24) }, singleLine = true, label = { Text("Name", color = DuetColors.TextDim) }, placeholder = { Text("My style", color = DuetColors.TextDim) },
+                    name, { name = it.take(24) }, singleLine = true, placeholder = { Text("Style name", color = DuetColors.TextDim) },
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = DuetColors.Text, unfocusedTextColor = DuetColors.Text,
                         focusedBorderColor = DuetColors.Accent, unfocusedBorderColor = DuetColors.Line, cursorColor = DuetColors.Accent,
@@ -186,8 +170,8 @@ fun StyleEditor(settings: AppSettings, editing: CustomLook?, onClose: () -> Unit
             }
             EditorSection("Guided tips") {
                 val tips = listOf(
-                    "Style editor" to "This is the style editor. It controls the whole look — every change previews live on the phone and flashes where it went. Tap Next to see each tip.",
-                    "Start from" to "Pick a template or one of your saved styles as the base, type a name, then Save. Save as new style keeps your current style and saves a copy.",
+                    "Style editor" to "This is the style editor. It controls the whole look — every change previews live on the phone and flashes where it went. Tap Next to see each section.",
+                    "Your styles" to "Pick one of your saved styles as the base, type a name, then Save as new style keeps your current style and saves a copy.",
                     "Colour" to "Theme: System, Light or Dark. Highlight colour: 8 presets or any hex code. It colours play buttons, the active tab, progress bars, the now-playing title and on toggles.",
                     "Background & cards" to "Background: flat, song glow, grain or dot grid. Glow strength sets the song-colour wash. Font changes the whole typeface. Cards: opaque, background, song colour or glass.",
                     "Shape & size" to "Corners rounds every card, cover and button. Spacing and shadow tune the gaps and depth. Text size scales every label in the app.",

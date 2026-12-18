@@ -264,9 +264,9 @@ internal fun PlaylistHero(
                 modifier = Modifier.padding(top = 4.dp, bottom = 6.dp).semantics { heading() },
             )
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                SourceDot(sourceIds, size = 7)
                 Text(meta, style = DuetType.RowSub.copy(fontSize = 11.sp), color = DuetColors.TextDim, maxLines = 3, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false))
-                SourceDot(sourceIds, size = 7)
             }
         }
     }
@@ -318,7 +318,13 @@ internal fun Modifier.swipeToQueue(onQueue: () -> Unit): Modifier = composed {
  */
 @Composable
 internal fun PlaylistDownloadButton(tracks: List<Track>, downloads: app.duet.music.downloads.Downloads?) {
-    if (downloads == null || tracks.isEmpty()) return
+    if (tracks.isEmpty()) return
+    if (downloads == null) {
+        Box(Modifier.size(44.dp).clip(duetShape(22)), contentAlignment = Alignment.Center) {
+            Icon(DuetIcons.Download, contentDescription = "Download all songs", tint = DuetColors.Text, modifier = Modifier.size(20.dp))
+        }
+        return
+    }
     val saved = downloads.saved.collectAsState().value.mapTo(HashSet()) { it.key }
     val busy = downloads.inProgress.collectAsState().value
     val done = tracks.count { it.key in saved }

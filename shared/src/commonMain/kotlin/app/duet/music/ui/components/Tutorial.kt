@@ -69,12 +69,12 @@ fun tutorialSteps(hasTrack: Boolean): List<TutorialStep> = listOf(
     TutorialStep(
         "This is Home",
         "Your music from YouTube Music and Spotify in one place. Tap Both, YT Music or Spotify to filter every section.",
-        TutorialTarget.Home, Spotlight(0.03f, 0.035f, 0.94f, 0.085f),
+        TutorialTarget.Home, Spotlight(0.03f, 0.02f, 0.94f, 0.14f),
     ),
     TutorialStep(
         "All, YT Music or Spotify",
         "The segmented filter stays on screen. All is a mixed list so small 8pt source dots show on subtitles; pick one service and they disappear.",
-        TutorialTarget.Home, Spotlight(0.05f, 0.08f, 0.90f, 0.14f),
+        TutorialTarget.Home, Spotlight(0.05f, 0.105f, 0.90f, 0.05f),
     ),
     TutorialStep(
         "Mixes and playlists",
@@ -120,13 +120,14 @@ fun LoadingScreen() {
         initialValue = 0f, targetValue = 360f,
         animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing)), label = "loadSpinAngle",
     )
+    val ringAccent = DuetColors.Accent
     Box(Modifier.fillMaxSize().background(DuetColors.Ground), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Box(
                 Modifier.size(92.dp).drawBehind {
                     // The dashed ring inside the disc, as in the mockup.
                     drawCircle(
-                        color = Color.White.copy(alpha = 0.3f), radius = 30.dp.toPx(),
+                        color = ringAccent.copy(alpha = 0.55f), radius = 30.dp.toPx(),
                         style = Stroke(width = 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))),
                     )
                 },
@@ -231,11 +232,8 @@ fun TutorialOverlay(steps: List<TutorialStep>, index: Int, onBack: () -> Unit, o
             Text(step.title, style = DuetType.SectionTitle.copy(fontSize = 18.sp))
             Text(step.body, style = DuetType.RowSub, color = DuetColors.TextDim, lineHeight = 19.sp)
             Spacer(Modifier.height(2.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    "Skip", style = DuetType.Chip.copy(fontSize = 13.sp), color = DuetColors.TextDim,
-                    modifier = Modifier.clip(duetShape(8)).clickable(role = Role.Button, onClick = onSkip).padding(horizontal = 10.dp, vertical = 10.dp),
-                )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                TutorialButton("Skip", filled = false, onClick = onSkip)
                 Spacer(Modifier.weight(1f))
                 TutorialButton("Back", filled = false, enabled = index > 0, onClick = onBack)
                 TutorialButton(if (last) "Done" else "Next", filled = true, onClick = onNext)
@@ -250,19 +248,20 @@ private fun TutorialButton(label: String, filled: Boolean, enabled: Boolean = tr
     val background = when {
         filled && enabled -> DuetColors.Accent
         filled -> DuetColors.Accent.copy(alpha = 0.35f)
-        else -> DuetColors.Surface
+        else -> Color.Transparent
     }
     val textColor = when {
-        !enabled -> DuetColors.TextDim.copy(alpha = 0.5f)
+        !enabled -> DuetColors.TextDim.copy(alpha = 0.35f)
         filled -> DuetColors.OnAccent
         else -> DuetColors.Text
     }
     Box(
         Modifier.clip(shape)
             .background(background)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
+            .then(if (!filled) Modifier.border(1.dp, DuetColors.Line, shape) else Modifier)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 10.dp, vertical = 7.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, style = DuetType.Chip.copy(fontSize = 13.sp), color = textColor, textAlign = TextAlign.Center)
+        Text(label, style = DuetType.Chip.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold), color = textColor, textAlign = TextAlign.Center)
     }
 }

@@ -104,7 +104,9 @@ fun CollectionScreen(
     var editing by remember(collection.key) { mutableStateOf(false) }
     var busy by remember(collection.key) { mutableStateOf(false) }
     var note by remember(collection.key) { mutableStateOf<String?>(null) }
-    var title by remember(collection.key) { mutableStateOf(collection.title) }
+    var title by remember(collection.key) {
+        mutableStateOf(if (collection.id == "liked" || collection.title.equals("Liked songs", ignoreCase = true)) "Liked Songs" else collection.title)
+    }
     var adding by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
     val refused = "${source?.manifest?.name ?: "The service"} didn't take that change. You can only edit playlists you made or can edit."

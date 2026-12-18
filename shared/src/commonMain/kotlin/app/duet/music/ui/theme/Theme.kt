@@ -177,15 +177,20 @@ data class DuetStyle(
     fun onArt(): DuetStyle = dark ?: this
 
     /** The light mode of this style: same fonts, shapes and layout on a white ground (D64). */
-    fun light(): DuetStyle = if (isLight) this else copy(
-        isLight = true, dark = this,
-        // A white highlight would vanish on white: it turns near-black, with white on it.
-        onAccent = if (accent == 0xFFFFFFFFL) Color.White else onAccent,
-        // A pale shade of this style's own ground, so a custom background still shows in light mode.
-        ground = androidx.compose.ui.graphics.lerp(Color(0xFFF7F6F4), ground, 0.06f), surface = Color(0xFFEDECEA), surfaceRaised = Color(0xFFFFFFFF), line = Color(0xFFE0DFDC),
-        text = Color(0xFF111113), textDim = Color(0xFF6E6E73), textDimOnTint = Color(0xFF55555A),
-        miniPlayerTint = if (miniColor == MiniColor.Song) Color(0xFFEDECEA) else Color(0xB8FFFFFF),
-    )
+    fun light(): DuetStyle {
+        if (isLight) return this
+        // A white or near-white highlight would vanish on white: it turns near-black, with white on it.
+        val pale = isNearWhiteArgb(accent)
+        return copy(
+            isLight = true, dark = this,
+            accent = if (pale) 0xFF111113 else accent,
+            onAccent = if (pale) Color.White else onAccent,
+            // A pale shade of this style's own ground, so a custom background still shows in light mode.
+            ground = androidx.compose.ui.graphics.lerp(Color(0xFFF7F6F4), ground, 0.06f), surface = Color(0xFFEDECEA), surfaceRaised = Color(0xFFFFFFFF), line = Color(0xFFE0DFDC),
+            text = Color(0xFF111113), textDim = Color(0xFF6E6E73), textDimOnTint = Color(0xFF55555A),
+            miniPlayerTint = if (miniColor == MiniColor.Song) Color(0xFFEDECEA) else Color(0xB8FFFFFF),
+        )
+    }
 }
 
 // Every style runs the same screens; only the look differs (D64, D65). The three built-in styles are the owner's
@@ -434,6 +439,8 @@ private fun isLightArgb(argb: Long): Boolean {
     return 0.299f * c.red + 0.587f * c.green + 0.114f * c.blue > 0.67f
 }
 
+private fun isNearWhiteArgb(argb: Long): Boolean = Color(argb).let { it.red > 0.9f && it.green > 0.9f && it.blue > 0.9f }
+
 /**
  * The screen's ground: the playing song's colour strong at the top (80% wash) fading into the ground by 62% of
  * the way down (plain ground when nothing plays), under the style's [BgEffect]: by default a soft glow of the
@@ -618,8 +625,10 @@ object DuetType {
 
 @Composable
 fun DuetTheme(accent: Color = Color(0xFFFF4E6A), style: DuetStyle = DuetStyles.first(), content: @Composable () -> Unit) {
-    // A white highlight would vanish on a light ground: it shows near-black there.
-    val accent = if (style.isLight && accent.red > 0.9f && accent.green > 0.9f && accent.blue > 0.9f) Color(0xFF111113) else accent
+    // A white or near-white highlight would vanish on a light ground: it shows near-black there, with white on it.
+    val pale = style.isLight && accent.red > 0.9f && accent.green > 0.9f && accent.blue > 0.9f
+    val accent = if (pale) Color(0xFF111113) else accent
+    val shownStyle = if (pale) style.copy(onAccent = Color.White) else style
     val family = fontFamily(style.font)
     val titleFamily = if (style.titleFont == style.font) family else fontFamily(style.titleFont)
     val density = androidx.compose.ui.platform.LocalDensity.current
@@ -645,7 +654,7 @@ fun DuetTheme(accent: Color = Color(0xFFFF4E6A), style: DuetStyle = DuetStyles.f
     MaterialTheme(
         colorScheme = scheme.copy(
             primary = accent,
-            onPrimary = style.onAccent,
+            onPrimary = shownStyle.onAccent,
             background = style.ground,
             onBackground = style.text,
             surface = style.ground,
@@ -665,7 +674,7 @@ fun DuetTheme(accent: Color = Color(0xFFFF4E6A), style: DuetStyle = DuetStyles.f
         // Screens draw on the ground color directly (no Surface), so set the default text/icon color here.
         CompositionLocalProvider(
             LocalAccent provides accent,
-            LocalStyle provides style,
+            LocalStyle provides shownStyle,
             LocalTitleFamily provides titleFamily,
             androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, density.fontScale * style.textScale),
             LocalContentColor provides style.text,

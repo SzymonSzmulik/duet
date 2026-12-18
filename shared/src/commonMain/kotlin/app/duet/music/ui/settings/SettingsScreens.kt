@@ -110,7 +110,7 @@ fun ProfileSheet(sources: SourceRegistry, onOpenSettings: () -> Unit, onOpenSour
         Column(Modifier.navigationBarsPadding().padding(bottom = 16.dp)) {
             Text(DuetType.titled("Accounts"), style = DuetType.SectionTitle, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
             sources.providers.forEach { p ->
-                NavRow(title = p.manifest.name, detail = accountStatusOf(p), dot = DuetColors.Accent) { onOpenSource(p.manifest.id) }
+                NavRow(title = serviceTitle(p), detail = accountStatusOf(p), dot = DuetColors.Accent) { onOpenSource(p.manifest.id) }
             }
             HorizontalDivider(color = DuetColors.Line, modifier = Modifier.padding(vertical = 8.dp))
             NavRow(title = "Settings", detail = "", icon = DuetIcons.Settings, onClick = onOpenSettings)
@@ -121,8 +121,8 @@ fun ProfileSheet(sources: SourceRegistry, onOpenSettings: () -> Unit, onOpenSour
 /** The pages the Settings menu opens, in menu order. */
 enum class SettingsGroup(val title: String, val icon: ImageVector) {
     Appearance("Appearance", DuetIcons.Appearance),
-    HomePage("Home page", DuetIcons.Home),
     Playback("Playback", DuetIcons.Play),
+    HomePage("Home page", DuetIcons.Home),
     Services("Music services", DuetIcons.Extension),
     Storage("Downloads and storage", DuetIcons.Download),
     Releases("Releases", DuetIcons.Share),
@@ -176,10 +176,10 @@ fun SettingsScreen(
                 }
                 Heading("Appearance")
                 AppearanceGroup(settings, onEditStyle)
-                Heading("Home page")
-                HomeGroup(settings, sources, shelves)
                 Heading("Playback")
                 PlaybackGroup(settings, onOpenSound = onOpenSound, onOpenCarMode = onOpenCarMode)
+                Heading("Home page")
+                HomeGroup(settings, sources, shelves)
                 if (downloads != null || cache != null) StorageGroup(settings, downloads, cache)
                 Heading("Playlists")
                 PlaylistsGroup(onMovePlaylists)
@@ -267,14 +267,27 @@ private fun AppearanceGroup(settings: AppSettings, onEditStyle: (String?) -> Uni
                 Icon(DuetIcons.Appearance, null, tint = DuetColors.TextDim, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(14.dp))
                 Text("Theme", style = DuetType.RowTitle, modifier = Modifier.weight(1f))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    Modifier.clip(duetShape(9)).background(DuetColors.SurfaceRaised).padding(2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
                     themes.forEach { t ->
-                        app.duet.music.ui.components.Chip(t, selected = t == theme) {
-                            when (t) {
-                                "Light" -> settings.setLightMode(true)
-                                "Dark" -> settings.setLightMode(false)
-                                else -> settings.setLightMode(systemLight)
-                            }
+                        val chosen = t == theme
+                        Box(
+                            Modifier.clip(duetShape(7)).background(if (chosen) DuetColors.Text.copy(alpha = 0.14f) else Color.Transparent)
+                                .selectable(chosen, role = Role.RadioButton) {
+                                    when (t) {
+                                        "Light" -> settings.setLightMode(true)
+                                        "Dark" -> settings.setLightMode(false)
+                                        else -> settings.setLightMode(systemLight)
+                                    }
+                                }.padding(horizontal = 10.dp, vertical = 5.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                t, style = DuetType.RowSub.copy(fontSize = 11.sp, fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Normal),
+                                color = if (chosen) DuetColors.Text else DuetColors.TextDim, maxLines = 1,
+                            )
                         }
                     }
                 }
@@ -288,10 +301,7 @@ private fun AppearanceGroup(settings: AppSettings, onEditStyle: (String?) -> Uni
             ) {
                 Icon(DuetIcons.Info, null, tint = DuetColors.TextDim, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("Highlight colour", style = DuetType.RowTitle)
-                    Text(named + " · colours tabs, chosen words, the seek bar and the play button", style = DuetType.RowSub, color = DuetColors.TextDim)
-                }
+                Text("Highlight colour", style = DuetType.RowTitle, modifier = Modifier.weight(1f))
                 Box(Modifier.size(24.dp).clip(CircleShape).background(Color(accent)).border(1.dp, DuetColors.Line, CircleShape))
                 Spacer(Modifier.width(8.dp))
                 Icon(DuetIcons.ChevronRight, null, tint = DuetColors.TextDim, modifier = Modifier.size(20.dp))
@@ -360,7 +370,7 @@ private fun PlaybackGroup(settings: AppSettings, onOpenSound: (() -> Unit)? = nu
         SettingsCard {
             FlagRow(settings, Flag.DataSaver)
             // Where data saver applies can be set before it is turned on, so the choice is ready when it is.
-            ChoiceRow(settings, app.duet.music.settings.Choice.DataSaverWhere, icon = DuetIcons.Stats)
+            ChoiceRow(settings, app.duet.music.settings.Choice.DataSaverWhere, enabled = saver, icon = DuetIcons.Stats)
             // Wi-Fi and mobile data are separate choices: most people want more on Wi-Fi and less off it. Data
             // saver overrides both with the lowest quality, so while it is on these two are greyed out.
             val qualityNote = if (saver) "Data saver is on: Low" else ""
@@ -372,13 +382,13 @@ private fun PlaybackGroup(settings: AppSettings, onOpenSound: (() -> Unit)? = nu
                 on = videoOn && !saver, enabled = !saver, icon = flagIcon(Flag.VideoPlayback),
             ) { settings.setFlag(Flag.VideoPlayback, it) }
             SliderRow(
-                "Crossfade", "One song fades into the next", crossfade, 0..12,
+                "Crossfade", crossfade, 0..12,
                 text = "$crossfade s", icon = DuetIcons.Queue,
             ) { settings.setCrossfadeSeconds(it) }
             FlagRow(settings, Flag.Gapless)
             FlagRow(settings, Flag.NormalizeVolume)
             FlagRow(settings, Flag.AllowExplicit)
-            FlagRow(settings, Flag.AutoplayWhenQueueEnds)
+            FlagRow(settings, Flag.AutoplayWhenQueueEnds, title = "Autoplay when queue ends")
             FlagRow(settings, Flag.AutoDownloadAppLikes)
             if (!desktop) {
                 val stopIcon = flagIcon(Flag.StopWhenSwiped)
@@ -550,14 +560,14 @@ private fun AboutGroup(appVersion: String, updates: AppUpdates?, sources: Source
 private fun ServiceRow(p: SourceProvider, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = DuetDimens.MinTouchTarget.dp)
-            .clickable(role = Role.Button, onClickLabel = p.manifest.name, onClick = onClick)
+            .clickable(role = Role.Button, onClickLabel = serviceTitle(p), onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         ServiceLogo(p.manifest.id)
         Column(Modifier.weight(1f)) {
-            Text(p.manifest.name, style = DuetType.RowTitle)
+            Text(serviceTitle(p), style = DuetType.RowTitle)
             Text(accountStatusOf(p), style = DuetType.RowSub, color = DuetColors.TextDim, maxLines = 1)
         }
         Icon(DuetIcons.ChevronRight, null, tint = DuetColors.TextDim, modifier = Modifier.size(20.dp))
@@ -593,6 +603,10 @@ private fun ProfileRow(sources: SourceRegistry, onClick: () -> Unit) {
     }
 }
 
+/** The full service name for account rows; the short "YT Music" is only for the Home filter. */
+private fun serviceTitle(p: SourceProvider): String =
+    if (p.manifest.id.endsWith("ytmusic")) "YouTube Music" else p.manifest.name
+
 /** Spotify first, YouTube Music next, then anything else. */
 private fun orderedServices(sources: SourceRegistry): List<SourceProvider> =
     sources.providers.sortedBy { p ->
@@ -626,7 +640,7 @@ private fun ServiceLogo(sourceId: String) {
                     moveTo(d * (0.5f - half), d * y)
                     quadraticBezierTo(d * 0.5f, d * (y - 0.10f), d * (0.5f + half), d * y)
                 }
-                drawPath(path, Color.White, style = Stroke(width = d * (0.09f - i * 0.012f), cap = StrokeCap.Round))
+                drawPath(path, Color(0xFF111111), style = Stroke(width = d * (0.09f - i * 0.012f), cap = StrokeCap.Round))
             }
         } else {
             drawCircle(Color(0xFFFF2D3F), radius = d / 2f)
@@ -691,14 +705,14 @@ private fun MenuCard(title: String, icon: ImageVector, onClick: () -> Unit) = Na
 fun SourceScreen(provider: SourceProvider, settings: AppSettings, onBack: () -> Unit) {
     val store = remember(provider) { settings.forExtension(provider.manifest.id) }
     var showTech by remember { mutableStateOf(false) }
-    PageScaffold(provider.manifest.name, onBack) {
+    PageScaffold(serviceTitle(provider), onBack) {
         Section("Account")
         InfoRow("Status", accountStatusOf(provider))
         provider.account?.let { account ->
             val signedIn by account.signedIn.collectAsState()
             // The action names the service, so it is never a guess which account is about to go.
             NavRow(
-                title = (if (signedIn) "Sign out of " else "Sign in to ") + provider.manifest.name,
+                title = (if (signedIn) "Sign out of " else "Sign in to ") + serviceTitle(provider),
                 detail = "",
                 icon = DuetIcons.Person,
                 onClick = if (signedIn) account::signOut else account::signIn,
@@ -758,9 +772,9 @@ fun SourceScreen(provider: SourceProvider, settings: AppSettings, onBack: () -> 
 }
 
 @Composable
-private fun FlagRow(settings: AppSettings, flag: Flag) {
+private fun FlagRow(settings: AppSettings, flag: Flag, title: String = flag.title) {
     val on by settings.flag(flag).collectAsState()
-    SwitchRow(flag.title, flag.detail, on, icon = flagIcon(flag)) { settings.setFlag(flag, it) }
+    SwitchRow(title, flag.detail, on, icon = flagIcon(flag)) { settings.setFlag(flag, it) }
 }
 
 /**
@@ -833,22 +847,19 @@ private fun ChoiceRow(settings: AppSettings, choice: app.duet.music.settings.Cho
 
 /** A setting measured in steps: the number in words on the right, a compact slider underneath. */
 @Composable
-private fun SliderRow(title: String, detail: String, value: Int, range: IntRange, text: String, icon: ImageVector? = null, onChange: (Int) -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            if (icon != null) Icon(icon, null, tint = DuetColors.TextDim, modifier = Modifier.size(20.dp))
-            Column(Modifier.weight(1f)) {
-                Text(title, style = DuetType.RowTitle)
-                if (detail.isNotEmpty()) Text(detail, style = DuetType.RowSub, color = DuetColors.TextDim)
-            }
-            Text(text, style = DuetType.RowSub, color = DuetColors.Accent, maxLines = 1)
-        }
-        Spacer(Modifier.height(6.dp))
-        val span = (range.last - range.first).coerceAtLeast(1)
-        val fraction = ((value - range.first).toFloat() / span).coerceIn(0f, 1f)
-        var trackWidth by remember { mutableStateOf(1) }
+private fun SliderRow(title: String, value: Int, range: IntRange, text: String, icon: ImageVector? = null, onChange: (Int) -> Unit) {
+    val span = (range.last - range.first).coerceAtLeast(1)
+    val fraction = ((value - range.first).toFloat() / span).coerceIn(0f, 1f)
+    var trackWidth by remember { mutableStateOf(1) }
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = DuetDimens.MinTouchTarget.dp).padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        if (icon != null) Icon(icon, null, tint = DuetColors.TextDim, modifier = Modifier.size(20.dp))
+        Text(title, style = DuetType.RowTitle, modifier = Modifier.weight(1f), maxLines = 1)
         Box(
-            Modifier.fillMaxWidth().height(28.dp)
+            Modifier.width(110.dp).height(28.dp)
                 .onSizeChanged { trackWidth = it.width }
                 .semantics { contentDescription = "$title, $text" }
                 .pointerInput(range, trackWidth) {
@@ -874,6 +885,7 @@ private fun SliderRow(title: String, detail: String, value: Int, range: IntRange
                     .size(14.dp).clip(CircleShape).background(DuetColors.Accent),
             )
         }
+        Text(text, style = DuetType.RowSub, color = DuetColors.TextDim, maxLines = 1)
     }
 }
 
