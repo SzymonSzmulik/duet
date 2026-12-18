@@ -24,6 +24,8 @@ class FakeSource(
     capabilities: Set<app.duet.music.extension.Capability> = emptySet(),
     /** Collections this account has in its library: playlists, albums, artists. */
     private val libraryItems: List<Collection> = emptyList(),
+    /** Songs of each collection, by [Collection.key]; missing ones fall back to matching songs. */
+    private val collectionTracks: Map<String, List<Track>> = emptyMap(),
     /** A signed-out account: null for none, true when signing in is needed to play, false when optional. */
     signedOutNeeded: Boolean? = null,
     /** A signed-in account (for likes and playlists); false leaves the source without an account unless [signedOutNeeded] is set. */
@@ -51,6 +53,13 @@ class FakeSource(
     }
     override suspend fun search(query: String): List<Track> = failSearch?.let { throw IllegalStateException(it) } ?: results
     override suspend fun library(): List<Collection> = libraryItems
+    override suspend fun collectionTracks(collection: Collection): List<Track> =
+        collectionTracks[collection.key] ?: when (collection.kind) {
+            app.duet.music.domain.SearchKind.Albums -> (results + similarOnly).filter { it.album.equals(collection.title, ignoreCase = true) }
+            app.duet.music.domain.SearchKind.Artists -> (results + similarOnly).filter { it.artist.equals(collection.title, ignoreCase = true) }
+            app.duet.music.domain.SearchKind.Playlists -> (results + similarOnly).filter { it.sourceId == manifest.id }
+            else -> emptyList()
+        }
     /** Songs like [track]: the fake's search results plus [similarOnly], minus the seed, so tests and screenshots get recommendations. */
     override suspend fun similar(track: Track): List<Track> = (results + similarOnly).filter { it.key != track.key }
     override suspend fun resolve(track: Track): Playable {

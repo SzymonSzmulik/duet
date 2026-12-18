@@ -86,12 +86,10 @@ fun ThemeShopScreen(shop: ThemeShop, onBack: () -> Unit, onSignIn: () -> Unit, o
     }
 }
 
-/** The style's ground with its highlight glowing in the corner. */
+/** A seeded placeholder cover per shared style, like every item without uploaded art. */
 @Composable
 private fun Swatch(s: SharedStyle) {
-    val look = CustomLook.fromShareCode("preview", s.name, s.code)
-    Box(Modifier.size(44.dp).clip(duetShape(8)).background(look?.let(::styleOf)?.ground ?: DuetColors.Surface)
-        .background(Brush.radialGradient(listOf(Color(look?.accent ?: 0xFF888888).copy(alpha = 0.8f), Color.Transparent))))
+    app.duet.music.ui.components.Artwork(null, seed = s.id, size = 44, radius = 8)
 }
 
 /** One shared style: a live preview, its description and tags, every setting it uses, and Try / Like / Delete. */
@@ -107,7 +105,7 @@ fun SharedStyleScreen(shop: ThemeShop, id: String, onBack: () -> Unit, onTried: 
             return@PageScaffold
         }
         val style = styleOf(look)
-        StylePreview(style, look.accent, Modifier.height(380.dp))
+        StylePreview(style, look.accent, Modifier)
         if (s.description.isNotBlank()) Text(s.description, style = DuetType.RowSub, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
         if (s.tags.isNotEmpty()) Text(s.tags.joinToString("  ") { "#$it" }, style = DuetType.RowSub, color = DuetColors.TextDim,
             modifier = Modifier.padding(horizontal = 20.dp))

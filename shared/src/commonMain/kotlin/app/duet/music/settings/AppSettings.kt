@@ -140,6 +140,16 @@ class AppSettings(private val store: Settings = Settings()) {
         store.putString(KEY_HIDDEN_SECTIONS, next.joinToString("\n"))
     }
 
+    private val _homeBoxes = MutableStateFlow(store.getString(KEY_HOME_BOXES, "").split('\n').filter { it.isNotBlank() })
+    /** Custom Home boxes, as "album|<query>" or "text|<text>". */
+    val homeBoxes: StateFlow<List<String>> = _homeBoxes.asStateFlow()
+
+    fun addHomeBox(entry: String) {
+        val next = _homeBoxes.value + entry
+        _homeBoxes.value = next
+        store.putString(KEY_HOME_BOXES, next.joinToString("\n"))
+    }
+
     private val _sleepMinutes = MutableStateFlow(0)
     /** Sleep timer length in minutes; 0 is off. Not saved: a timer is for tonight only. */
     val sleepMinutes: StateFlow<Int> = _sleepMinutes.asStateFlow()
@@ -196,17 +206,19 @@ class AppSettings(private val store: Settings = Settings()) {
         /** Bump to show the interactive tutorial once more to everyone. */
         const val TUTORIAL_VERSION = 3
         private const val KEY_HIDDEN_SECTIONS = "home.hiddenSections"
+        private const val KEY_HOME_BOXES = "home.boxes"
         private const val KEY_CROSSFADE = "play.crossfadeSeconds"
     }
 }
 
 /** Home's own sections (service shelves are listed by their titles). */
 enum class HomeSection(val id: String, val title: String) {
+    Resume("resume", "Resume card"),
     QuickPicks("quick_picks", "Quick picks"),
     JumpBackIn("jump_back_in", "Jump back in"),
     Saved("saved", "Saved on this phone"),
     Recent("recent", "Recently played"),
-    Radio("radio", "Mixes"),
+    Radio("radio", "Your mixes"),
 }
 
 /** App-wide on/off settings, with the words Settings shows for them. */

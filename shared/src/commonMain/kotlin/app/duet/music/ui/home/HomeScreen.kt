@@ -54,6 +54,7 @@ import app.duet.music.ui.components.trackClick
 import app.duet.music.ui.components.diagonal
 import app.duet.music.ui.components.SourceDot
 import app.duet.music.ui.components.placeholderArt
+import app.duet.music.ui.components.placeholderShapes
 import app.duet.music.ui.player.formatTime
 import app.duet.music.ui.songCount
 import androidx.compose.runtime.CompositionLocalProvider
@@ -91,6 +92,8 @@ data class HomeUi(
     val only: String? = null,
     /** Small two-column tiles at the top (your playlists, then recent songs), Spotify-style; at most six. */
     val shortcuts: List<HomeShortcut> = emptyList(),
+    /** Custom boxes added in Settings > Home page, as "album|<query>" or "text|<text>". */
+    val boxes: List<String> = emptyList(),
     /** The signed-in account's name, for the header style "Greeting + your name". */
     val userName: String? = null,
     /**
@@ -218,6 +221,24 @@ fun HomeScreen(
         if (ui.showSaved && ui.saved.isNotEmpty()) {
             Shelf("Saved on this phone", onSeeAll?.let { { it("Saved on this phone") } }) {
                 items(ui.saved.size) { i -> SongCard(ui.saved[i]) { onPlay(ui.saved, i) } }
+            }
+        }
+
+        if (ui.boxes.isNotEmpty()) Shelf("Your boxes") {
+            items(ui.boxes) { entry ->
+                val kind = entry.substringBefore('|')
+                val value = entry.substringAfter('|').trim()
+                Row(
+                    Modifier.size(width = 200.dp, height = 64.dp).clip(duetShape(12)).background(DuetColors.Surface).padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(if (kind == "album") DuetIcons.Library else DuetIcons.Info, null, tint = DuetColors.TextDim, modifier = Modifier.size(20.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(if (kind == "album") value else "Note", style = DuetType.RowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(if (kind == "album") "Album" else value, style = DuetType.RowSub, color = DuetColors.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
             }
         }
 
@@ -407,11 +428,13 @@ private fun MixCard(seed: Track, songs: Int?, onClick: () -> Unit) {
 /** A big landscape card: the art fills it, the title sits on a dark fade at the bottom. */
 @Composable
 private fun HeroCard(c: Collection, onClick: () -> Unit) {
+    val desktop = app.duet.music.ui.desktop.LocalDesktop.current
     Box(
-        Modifier.size(width = 200.dp, height = 150.dp).clip(duetShape(14)).background(DuetColors.Surface).pressScale()
+        Modifier.size(width = if (desktop) 200.dp else 170.dp, height = if (desktop) 150.dp else 128.dp)
+            .clip(duetShape(14)).background(placeholderArt(c.key)).placeholderShapes(c.key).pressScale()
             .clickable(role = Role.Button, onClick = onClick),
     ) {
-        coil3.compose.AsyncImage(
+        if (c.artworkUrl != null) coil3.compose.AsyncImage(
             model = c.artworkUrl, contentDescription = null,
             contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize(),
         )

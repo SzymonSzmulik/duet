@@ -106,13 +106,12 @@ private val Songs = listOf(
 
 private val SampleHome = HomeUi(
     headline = "Good evening",
-    recent = Songs,
+    recent = Songs.take(2),
     saved = emptyList(),
     shelves = listOf(
         Shelf("ytmusic", "Made for you", collections = listOf(
             Collection("ytmusic", "a", SearchKind.Playlists, "Daily mix 1", "Dua Lipa, The Weeknd"),
             Collection("ytmusic", "b", SearchKind.Playlists, "Late night", "Chill and slow"),
-            Collection("ytmusic", "c", SearchKind.Playlists, "Gym", "High energy"),
         )),
         Shelf("ytmusic", "New releases", songs = Songs.reversed()),
     ),

@@ -373,8 +373,9 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
                                   p.account?.status?.collectAsState()?.value?.takeIf { it.startsWith("Signed in as ") }?.removePrefix("Signed in as ")
                               },
                               shortcuts = shortcuts,
+                              boxes = graph.settings.homeBoxes.collectAsState().value,
                               // The design keeps this card at the top of Home whether or not something is loaded.
-                              resume = player.track ?: recent.firstOrNull(),
+                              resume = if (HomeSection.Resume.id in hidden) null else player.track ?: recent.firstOrNull(),
                               resumePositionMs = if (player.track != null) player.positionMs else 0L,
                           ),
                           onSeeAll = { tab = Tab.Library },

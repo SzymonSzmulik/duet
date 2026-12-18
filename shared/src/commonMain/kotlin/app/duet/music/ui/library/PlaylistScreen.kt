@@ -265,8 +265,8 @@ internal fun PlaylistHero(
                 DuetType.titled(title), style = DuetType.Display(21), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 4.dp, bottom = 6.dp).semantics { heading() },
             )
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                SourceDot(sourceIds, size = 7)
+            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                SourceDot(sourceIds, size = 7, modifier = Modifier.padding(top = 4.dp))
                 Text(meta, style = DuetType.RowSub.copy(fontSize = 11.sp), color = DuetColors.TextDim, maxLines = 3, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false))
             }

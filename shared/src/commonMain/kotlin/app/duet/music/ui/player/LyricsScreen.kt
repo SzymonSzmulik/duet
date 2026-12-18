@@ -73,7 +73,7 @@ fun LyricsScreen(state: PlayerState, service: LyricsService, controls: PlaybackC
         if (!desktop) ArtBackdrop(track.artworkUrl, art, showArt = false)
         Column(Modifier.fillMaxHeight().then(if (desktop) Modifier.widthIn(max = 760.dp) else Modifier.fillMaxWidth()).statusBarsPadding().navigationBarsPadding()) {
             Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Artwork(track.artworkUrl, diagonal(0xFF2A2A2E, 0xFF151517), size = 48, radius = 6)
+                Artwork(track.artworkUrl, seed = track.key, size = 48, radius = 6)
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     Text(track.title, style = DuetType.RowTitle, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(track.artist, style = DuetType.RowSub, color = Color.White.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -101,8 +101,8 @@ private fun LyricsLines(lyrics: Lyrics, positionMs: Long, onSeek: (Long) -> Unit
         LaunchedEffect(current) { if (current >= 0) list.animateScrollToItem(current, scrollOffset = -third) }
         LazyColumn(
             state = list,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 24.dp, bottom = maxHeight),
+            modifier = Modifier.fillMaxSize().padding(top = 16.dp),
+            contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 8.dp, bottom = maxHeight),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             itemsIndexed(lyrics.lines) { i, line ->

@@ -76,6 +76,17 @@ class ScreenshotTest {
             app.duet.music.domain.Collection(ytId, "playlist-2", app.duet.music.domain.SearchKind.Playlists, "Warm & Slow", "12 songs"),
             app.duet.music.domain.Collection(ytId, "playlist-3", app.duet.music.domain.SearchKind.Playlists, "Focus Flow", "24 songs"),
         ),
+        collectionTracks = mapOf(
+            "$ytId:album-1" to listOf(
+                track(ytId, "nm-1", "Paper Lanterns", "Koi & Co.", album = "Night Market", durationMs = 178_000),
+                track(ytId, "nm-2", "Warm & Slow", "Koi & Co.", album = "Night Market", durationMs = 197_000),
+                track(ytId, "nm-3", "Night Market", "Koi & Co.", album = "Night Market", durationMs = 181_000),
+                track(ytId, "nm-4", "Paper Moon", "Koi & Co.", album = "Night Market", durationMs = 190_000),
+                track(ytId, "nm-5", "Low Tide", "Koi & Co.", album = "Night Market", durationMs = 204_000),
+                track(ytId, "nm-6", "Red Lantern", "Koi & Co.", album = "Night Market", durationMs = 166_000),
+                track(ytId, "nm-7", "Closing Time", "Koi & Co.", album = "Night Market", durationMs = 211_000),
+            ),
+        ),
     )
     private val sp = FakeSource(
         spId, shortName = "Spotify", color = 0xFF1ED760, signedInAccount = true, accountName = "Szymon Szmulik",
@@ -119,6 +130,9 @@ class ScreenshotTest {
                 {"id":"t2","name":"Warm Mono","author":"alex","code":"mono|4292352237|","likes":9,"description":"Black and white, tight corners","tags":["minimal","clean"]},
                 {"id":"t3","name":"Soft Studio","author":"kim","code":"studio|4288736639|","likes":4,"description":"Glow and Instrument Sans","tags":["dark","bold"]}
             ]}"""
+            val ownerFeed = """{"versionCode":46,"versionName":"0.25.2","apkUrl":"https://example.test/owner.apk","testerApkUrl":"https://example.test/tester.apk","releaseApkUrl":"https://example.test/release.apk","controlUrl":"https://script.test/exec"}"""
+            val testerFeed = """{"versionCode":46,"versionName":"0.25.2","apkUrl":"https://example.test/tester.apk"}"""
+            val releaseFeed = """{"versionCode":45,"versionName":"0.25.1","apkUrl":"https://example.test/release.apk"}"""
             val http = HttpClient(MockEngine { req ->
                 val host = req.url.host
                 val path = req.url.encodedPath
@@ -126,11 +140,22 @@ class ScreenshotTest {
                     host.endsWith("radio-browser.info") -> if (path.contains("countries")) countries else stations
                     host == "lrclib.net" -> lyrics
                     host == "script.google.com" -> themes
+                    host == "owner.release.test" -> ownerFeed
+                    host == "testers.release.test" -> testerFeed
+                    host == "everyone.release.test" -> releaseFeed
                     else -> """{"ok":true}"""
                 })
             })
-            val graph = DuetGraph(SourceRegistry(listOf(yt, sp, RadioProvider(http))), listOf(FakePlayer(initialPositionMs = 68_000)), scope, AppSettings(store), "0.2.0",
+            val releases = app.duet.music.update.ReleaseControls(
+                http, scope,
+                ownerFeed = "https://owner.release.test/feed.json",
+                testerFeed = "https://testers.release.test/feed.json",
+                releaseFeed = "https://everyone.release.test/feed.json",
+                key = "",
+            )
+            val graph = DuetGraph(SourceRegistry(listOf(yt, sp, RadioProvider(http))), listOf(FakePlayer(initialPositionMs = 68_000)), scope, AppSettings(store), "0.25.2",
                 http = http, downloads = downloads, cache = cache,
+                releases = releases,
                 likes = app.duet.music.library.LikedSongs(store),
                 history = app.duet.music.player.PlayHistory(store),
                 playlists = app.duet.music.library.Playlists(store),

@@ -222,7 +222,7 @@ fun SettingsScreen(
                 }
             }
             SettingsGroup.Storage -> StorageGroup(settings, downloads, cache)
-            SettingsGroup.Releases -> if (releases != null) ReleasesSection(releases)
+            SettingsGroup.Releases -> if (releases != null) ReleasesSection(releases) else ReleasesUnavailable()
             SettingsGroup.About -> AboutGroup(appVersion, updates, sources, onShowTutorial, onOpenErrorCodes)
         }
     }
@@ -452,17 +452,50 @@ private fun PlaybackGroup(settings: AppSettings, onOpenSound: (() -> Unit)? = nu
 private fun HomeGroup(settings: AppSettings, sources: SourceRegistry, shelves: List<app.duet.music.domain.Shelf>) {
     Column {
         val hidden by settings.hiddenSections.collectAsState()
+        var showMore by remember { mutableStateOf(false) }
+        var addingBox by remember { mutableStateOf<String?>(null) }
         SettingsCard {
-            app.duet.music.settings.HomeSection.entries.forEach { sec ->
-                SwitchRow(sec.title, "", on = sec.id !in hidden, icon = DuetIcons.Home) { settings.setSectionShown(sec.id, it) }
+            listOf(
+                app.duet.music.settings.HomeSection.Resume to "Pick up where you left off",
+                app.duet.music.settings.HomeSection.Radio to "Your playlists and radio mixes",
+                app.duet.music.settings.HomeSection.JumpBackIn to "Tiles for playlists, albums and artists",
+                app.duet.music.settings.HomeSection.Recent to "Your latest songs",
+            ).forEach { (sec, detail) ->
+                SwitchRow(sec.title, detail, on = sec.id !in hidden, icon = DuetIcons.Home) { settings.setSectionShown(sec.id, it) }
             }
         }
-        // Every shelf the services offer (e.g. Spotify's "Recommended radios", "Made for you"), plus any
-        // turned off earlier that isn't offered right now.
-        val shelfIds = (shelves.map { "${it.sourceId}:${it.title}" } + hidden.filter { ':' in it && it.substringBefore(':').contains('.') }).distinct()
-        if (shelfIds.isNotEmpty()) {
-            Section("From your services")
+        Section("Home boxes")
+        SettingsCard {
+            NavRow(title = "Add album box", detail = "Pin an album to Home", icon = DuetIcons.Add) { addingBox = "album" }
+            NavRow(title = "Add text box", detail = "Write a note on Home", icon = DuetIcons.Add) { addingBox = "text" }
+        }
+        addingBox?.let { kind ->
+            app.duet.music.ui.library.NameDialog(
+                if (kind == "album") "Add album box" else "Add text box", "",
+                onDone = { value ->
+                    addingBox = null
+                    val text = value.trim().replace('\n', ' ')
+                    if (text.isNotEmpty()) settings.addHomeBox("$kind|$text")
+                },
+                onDismiss = { addingBox = null },
+            )
+        }
+        SettingsCard {
+            NavRow(
+                title = "More sections",
+                detail = if (showMore) "Tap to hide" else "Quick picks, Saved on this phone and service shelves",
+                icon = DuetIcons.Home,
+            ) { showMore = !showMore }
+        }
+        if (showMore) {
+            val shelfIds = (shelves.map { "${it.sourceId}:${it.title}" } + hidden.filter { ':' in it && it.substringBefore(':').contains('.') }).distinct()
             SettingsCard {
+                SwitchRow(app.duet.music.settings.HomeSection.QuickPicks.title, "", on = app.duet.music.settings.HomeSection.QuickPicks.id !in hidden, icon = DuetIcons.Home) {
+                    settings.setSectionShown(app.duet.music.settings.HomeSection.QuickPicks.id, it)
+                }
+                SwitchRow(app.duet.music.settings.HomeSection.Saved.title, "", on = app.duet.music.settings.HomeSection.Saved.id !in hidden, icon = DuetIcons.Home) {
+                    settings.setSectionShown(app.duet.music.settings.HomeSection.Saved.id, it)
+                }
                 shelfIds.forEach { id ->
                     val source = sources[id.substringBeforeLast(':').substringBefore(':')]
                     val title = id.substringAfter(':')
@@ -781,7 +814,7 @@ fun SourceScreen(provider: SourceProvider, settings: AppSettings, onBack: () -> 
         Section("What it does in Duet")
         val caps = provider.manifest.capabilities.map { capabilityLabel(it) }
         Text(
-            caps.joinToString(", ").ifEmpty { "Sign-in only for now. Search and playback are coming." },
+            caps.joinToString(", ").ifEmpty { "Search and playback work. Sign in to sync your library and likes." },
             style = DuetType.RowSub, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
         )
 
@@ -932,6 +965,19 @@ internal fun formatBytes(b: Long): String = when {
 @Composable
 private fun accountStatusOf(p: SourceProvider): String =
     p.account?.status?.collectAsState()?.value ?: p.accountStatus
+
+/** Shown on builds without release controls (anything but Duet Owner). */
+@Composable
+private fun ReleasesUnavailable() {
+    SettingsCard {
+        InfoRow("Releases", "Not available", icon = DuetIcons.Info)
+        Text(
+            "Release controls are only available in the Duet Owner build.",
+            style = DuetType.RowSub, color = DuetColors.TextDim,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+        )
+    }
+}
 
 /** Duet Owner: what testers and everyone have, and buttons to send the owner build on. */
 @Composable
