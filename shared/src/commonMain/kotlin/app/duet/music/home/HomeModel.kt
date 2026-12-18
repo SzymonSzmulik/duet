@@ -41,17 +41,29 @@ class HomeModel(
     /** Songs like the last one played (YouTube Music's radio), minus what was just played. */
     val quickPicks: StateFlow<List<app.duet.music.domain.Track>> = _quickPicks.asStateFlow()
 
+    private var latestRecent: List<app.duet.music.domain.Track> = emptyList()
+
     init {
         refresh()
         if (recent != null) scope.launch {
-            recent.map { it.firstOrNull() }.distinctUntilChangedBy { it?.key }.collect { seed ->
-                if (seed == null) return@collect
-                val radio = sources.providers.firstNotNullOfOrNull { p ->
-                    runCatching { p.similar(seed) }.getOrNull()?.takeIf { it.isNotEmpty() }
-                }.orEmpty()
-                val played = recent.value.take(20).map { it.key }.toSet()
-                _quickPicks.value = radio.filter { it.key !in played }.take(20)
+            recent.collect { list ->
+                latestRecent = list
+                // First load only: playing a song must not reshuffle Home. A swipe-down refresh does.
+                if (_quickPicks.value.isEmpty()) refreshQuickPicks()
             }
+        }
+    }
+
+    /** Rebuilds Quick picks from the latest song played; called by pull-to-refresh, not on every play. */
+    fun refreshQuickPicks() {
+        val recent = latestRecent
+        val seed = recent.firstOrNull() ?: return
+        scope.launch {
+            val radio = sources.providers.firstNotNullOfOrNull { p ->
+                runCatching { p.similar(seed) }.getOrNull()?.takeIf { it.isNotEmpty() }
+            }.orEmpty()
+            val played = recent.take(20).map { it.key }.toSet()
+            _quickPicks.value = radio.filter { it.key !in played }.take(20)
         }
     }
 

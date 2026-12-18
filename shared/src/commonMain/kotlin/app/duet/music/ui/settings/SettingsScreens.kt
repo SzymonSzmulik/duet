@@ -180,16 +180,10 @@ fun SettingsScreen(
                 Heading("Appearance")
                 AppearanceGroup(settings, onEditStyle)
                 Heading("Playback")
-                PlaybackGroup(settings, onOpenSound = onOpenSound, onOpenCarMode = onOpenCarMode)
-                Heading("Home page")
-                HomeGroup(settings, sources, shelves)
-                if (downloads != null || cache != null) StorageGroup(settings, downloads, cache)
+                PlaybackGroup(settings)
+                if (downloads != null || cache != null) { Heading("Downloads"); StorageGroup(settings, downloads, cache) }
                 Heading("Playlists")
                 PlaylistsGroup(onMovePlaylists)
-                if (releases != null) {
-                    Heading("Owner")
-                    ReleasesSection(releases)
-                }
                 Heading("About")
                 AboutGroup(appVersion, updates, sources, onShowTutorial, onOpenErrorCodes)
             }
@@ -405,44 +399,6 @@ private fun PlaybackGroup(settings: AppSettings, onOpenSound: (() -> Unit)? = nu
                     // Android still reads the old inverse flag until its service moves over.
                     settings.setFlag(Flag.KeepPlayingInBackground, !it)
                 }
-            }
-            if (onOpenSound != null) NavRow(title = "Sound", detail = "", icon = DuetIcons.Sound, onClick = onOpenSound)
-            // Car mode is for a phone in a car; a computer has no use for it.
-            if (!desktop && onOpenCarMode != null) NavRow(title = "Car mode", detail = "", icon = DuetIcons.Car, onClick = onOpenCarMode)
-        }
-        Section("Sleep timer")
-        SettingsCard {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(DuetIcons.Sleep, null, tint = DuetColors.TextDim, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(if (sleep == 0) "Off" else "Pauses in $sleep min", style = DuetType.RowTitle)
-                    Row(
-                        Modifier.padding(top = 8.dp).horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        listOf(0 to "Off", 15 to "15 min", 30 to "30 min", 60 to "1 hour").forEach { (m, label) ->
-                            Chip(label, selected = sleep == m) { settings.setSleepMinutes(m) }
-                        }
-                    }
-                }
-            }
-        }
-        Section("Now playing")
-        SettingsCard {
-            FlagRow(settings, Flag.LyricsButton)
-            FlagRow(settings, Flag.SourceLine)
-        }
-        // Phone-only: they need Android's audio, headphone and car features, so a Mac does not show them.
-        if (!desktop) {
-            Section("More on this phone")
-            SettingsCard {
-                FlagRow(settings, Flag.SkipSilence)
-                FlagRow(settings, Flag.PauseOnUnplug)
-                FlagRow(settings, Flag.AutoPlayRadioInCar)
             }
         }
     }
