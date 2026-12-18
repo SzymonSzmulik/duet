@@ -44,6 +44,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.blur
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
 import app.duet.music.ui.components.pressScale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -61,6 +62,7 @@ import app.duet.music.player.PlaybackStatus
 import app.duet.music.player.PlayerState
 import app.duet.music.player.RepeatMode
 import app.duet.music.ui.components.Artwork
+import app.duet.music.ui.components.SourceDot
 import app.duet.music.ui.components.diagonal
 import app.duet.music.ui.theme.DuetColors
 import app.duet.music.ui.theme.duetShape
@@ -149,8 +151,8 @@ internal fun StudioPlayer(
         if (bg == app.duet.music.ui.theme.PlayerBackground.Blur) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
         val header: @Composable () -> Unit = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onClose, modifier = Modifier.size(DuetDimens.MinTouchTarget.dp)) {
-                    Icon(DuetIcons.ChevronDown, contentDescription = "Close player", tint = Color.White)
+                GhostButton(onClose) {
+                    Icon(DuetIcons.ChevronDown, contentDescription = "Close player", tint = Color.White, modifier = Modifier.size(19.dp))
                 }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     // A plain kicker in capitals, as the design has it; the service shows as a dot beside the artist (D79).
@@ -165,8 +167,8 @@ internal fun StudioPlayer(
                     }
                 }
                 val menu = app.duet.music.ui.components.LocalTrackMenu.current
-                IconButton(onClick = { menu(track) }, modifier = Modifier.size(DuetDimens.MinTouchTarget.dp)) {
-                    Icon(DuetIcons.More, contentDescription = "More options for ${track.title}", tint = Color.White, modifier = Modifier.size(22.dp))
+                GhostButton({ menu(track) }) {
+                    Icon(DuetIcons.More, contentDescription = "More options for ${track.title}", tint = Color.White, modifier = Modifier.size(19.dp))
                 }
             }
         }
@@ -178,7 +180,7 @@ internal fun StudioPlayer(
                 app.duet.music.ui.theme.CoverPosition.Center -> Alignment.Center
                 app.duet.music.ui.theme.CoverPosition.Bottom -> Alignment.BottomCenter
             }) {
-                val side = if (desktop) minOf(maxWidth, maxHeight) * style.coverSize.coerceIn(0.5f, 1f) else minOf(maxWidth * style.coverSize, maxHeight)
+                val side = if (desktop) minOf(maxWidth, maxHeight) * style.coverSize.coerceIn(0.5f, 1f) else minOf(304.dp * style.coverSize.coerceIn(0.5f, 1f), maxWidth, maxHeight)
                 val shape = RoundedCornerShape(24.dp)
                 Box(
                     Modifier.size(side).shadow(style.coverShadow.dp.dp, shape, ambientColor = Color.Black, spotColor = Color.Black).clip(shape).background(art),
@@ -199,18 +201,13 @@ internal fun StudioPlayer(
             }
         }
         val rest: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
-            Row(verticalAlignment = Alignment.Bottom) {
-                // A centred title balances the heart on the right so it sits in the middle of the screen.
-                if (style.titleCentred && liked != null) Spacer(Modifier.size(DuetDimens.MinTouchTarget.dp))
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = if (style.titleCentred) Alignment.CenterHorizontally else Alignment.Start) {
                 val align = if (style.titleCentred) androidx.compose.ui.text.style.TextAlign.Center else androidx.compose.ui.text.style.TextAlign.Start
-                Column(Modifier.weight(1f), horizontalAlignment = if (style.titleCentred) Alignment.CenterHorizontally else Alignment.Start) {
-                    Text(DuetType.titled(track.title), style = DuetType.Display(26), color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = align)
-                    Text(track.artist, fontSize = 16.sp, color = Soft, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = align,
-                        modifier = Modifier.padding(top = 4.dp).then(if (onOpenArtist == null) Modifier else Modifier.clickable(role = Role.Button, onClickLabel = "Open artist", onClick = onOpenArtist)))
-                }
-                if (liked != null) IconButton(onClick = onToggleLike, modifier = Modifier.size(DuetDimens.MinTouchTarget.dp)) {
-                    Icon(if (liked) DuetIcons.HeartFilled else DuetIcons.Heart, if (liked) "Unlike ${track.title}" else "Like ${track.title}",
-                        tint = Color.White, modifier = Modifier.size(26.dp))
+                Text(DuetType.titled(track.title), style = DuetType.Display(23), color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = align)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = if (style.titleCentred) Arrangement.Center else Arrangement.Start, verticalAlignment = Alignment.CenterVertically) {
+                    Text(track.artist, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = align,
+                        modifier = Modifier.weight(1f, fill = false).padding(top = 3.dp).then(if (onOpenArtist == null) Modifier else Modifier.clickable(role = Role.Button, onClickLabel = "Open artist", onClick = onOpenArtist)))
+                    if (showSourceLine) SourceDot(track, size = 8, modifier = Modifier.padding(start = 6.dp, top = 3.dp))
                 }
             }
             Column {
@@ -232,12 +229,22 @@ internal fun StudioPlayer(
                 )
             }
             when (style.playerBelow) {
-                // Icons only: save, lyrics, sleep timer, queue.
-                app.duet.music.ui.theme.PlayerBelow.Icons -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
-                    save?.let { BarIcon(it.icon, it.label, it.onClick) }
-                    if (showLyricsButton && !live) BarIcon(DuetIcons.Lyrics, "Lyrics", onOpenLyrics)
+                // Chip pills: Like, Up next, Lyrics (plus Save and Sleep when available).
+                app.duet.music.ui.theme.PlayerBelow.Icons -> Row(
+                    Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    liked?.let {
+                        ChipPill(
+                            if (it) DuetIcons.HeartFilled else DuetIcons.Heart, "Like", onToggleLike, on = it,
+                            iconDescription = if (it) "Unlike ${track.title}" else "Like ${track.title}",
+                        )
+                    }
+                    ChipPill(DuetIcons.Queue, "Up next", onOpenQueue)
+                    if (showLyricsButton && !live) ChipPill(DuetIcons.Lyrics, "Lyrics", onOpenLyrics)
+                    save?.let { ChipPill(it.icon, it.label, it.onClick) }
                     if (onSleep != null) SleepButton(sleepMinutes, onSleep)
-                    BarIcon(DuetIcons.Queue, "Queue", onOpenQueue)
                 }
                 app.duet.music.ui.theme.PlayerBelow.Lyrics -> if (showLyricsButton && !live) BelowLine("Lyrics", onOpenLyrics) else BelowLine("Queue", onOpenQueue)
                 app.duet.music.ui.theme.PlayerBelow.Next -> BelowLine(
@@ -276,6 +283,33 @@ private fun BelowLine(text: String, onClick: () -> Unit) {
         text, fontSize = 15.sp, color = Soft, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = text, onClick = onClick).wrapContentHeight(Alignment.CenterVertically),
     )
+}
+
+/** A 44 dp circular ghost button on the surface colour, no border. */
+@Composable
+private fun GhostButton(onClick: () -> Unit, content: @Composable () -> Unit) {
+    Box(
+        Modifier.size(44.dp).pressScale().clip(CircleShape).background(DuetColors.Surface).clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { content() }
+}
+
+/** A rounded chip pill on the surface colour, no border: icon and short label, 44 dp tall. */
+@Composable
+private fun ChipPill(
+    icon: ImageVector, label: String, onClick: () -> Unit, on: Boolean = false,
+    iconDescription: String = label, modifier: Modifier = Modifier,
+) {
+    val ink = if (on) DuetColors.Accent else Color.White
+    Row(
+        modifier.height(44.dp).pressScale().clip(RoundedCornerShape(50)).background(DuetColors.Surface)
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(icon, contentDescription = iconDescription, tint = ink, modifier = Modifier.size(14.dp))
+        Text(label, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = ink, maxLines = 1)
+    }
 }
 
 /** Play / pause: a large outlined button with fully rounded ends (Look Studio "Outline square" at 18px corners). */
@@ -320,10 +354,8 @@ private fun PlayButton(state: PlayerState, onClick: () -> Unit) {
 @Composable
 private fun SleepButton(minutes: Int, onSleep: (Int) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { open = true }, modifier = Modifier.size(48.dp).semantics { stateDescription = if (minutes == 0) "off" else "$minutes minutes" }) {
-            Icon(DuetIcons.Sleep, contentDescription = "Sleep timer", tint = if (minutes > 0) DuetColors.Accent else Soft, modifier = Modifier.size(24.dp))
-        }
+    Box(Modifier.semantics { stateDescription = if (minutes == 0) "off" else "$minutes minutes" }) {
+        ChipPill(DuetIcons.Sleep, "Sleep", { open = true }, on = minutes > 0, iconDescription = "Sleep timer")
         androidx.compose.material3.DropdownMenu(open, onDismissRequest = { open = false }, containerColor = DuetColors.SurfaceRaised, shape = duetShape(8)) {
             listOf(0, 15, 30, 45, 60, 90).forEach { m ->
                 androidx.compose.material3.DropdownMenuItem(
@@ -351,13 +383,6 @@ data class SaveUi(val label: String, val onClick: () -> Unit) {
         "Favourite" -> DuetIcons.Heart
         "Favourited" -> DuetIcons.HeartFilled
         else -> DuetIcons.Download
-    }
-}
-
-@Composable
-private fun BarIcon(icon: ImageVector, label: String, onClick: () -> Unit) {
-    IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
-        Icon(icon, contentDescription = label, tint = Soft, modifier = Modifier.size(24.dp))
     }
 }
 
@@ -406,7 +431,7 @@ private fun SeekBar(state: PlayerState, onSeek: (Long) -> Unit, badge: String? =
                 Text(it, fontSize = 9.sp, letterSpacing = 1.sp, color = DuetColors.Accent, maxLines = 1,
                     modifier = Modifier.align(Alignment.Center).border(1.dp, DuetColors.Accent.copy(alpha = 0.6f), duetShape(4)).padding(horizontal = 6.dp, vertical = 2.dp))
             }
-            Text(duration?.let { formatTime(it) } ?: "", fontSize = 12.sp, color = DuetColors.TextDim, modifier = Modifier.align(Alignment.CenterEnd))
+            Text(duration?.let { "-" + formatTime((it - shown).coerceAtLeast(0)) } ?: "", fontSize = 12.sp, color = DuetColors.TextDim, modifier = Modifier.align(Alignment.CenterEnd))
         }
     }
 }

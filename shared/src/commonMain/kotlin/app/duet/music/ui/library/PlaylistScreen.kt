@@ -39,6 +39,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
@@ -73,6 +75,8 @@ fun PlaylistScreen(
     onAddToQueue: (Track) -> Unit = {},
     /** True while the loaded song is actually playing, for the moving bars on its row. */
     playing: Boolean = false,
+    /** The top-right button: move this playlist to another service, when the app offers it. */
+    onMigrate: (() -> Unit)? = null,
 ) {
     val p = playlists.list.collectAsState().value.firstOrNull { it.id == id }
     if (p == null) { LaunchedEffect(Unit) { onBack() }; return }
@@ -97,7 +101,7 @@ fun PlaylistScreen(
         }
     }
 
-    var sort by remember { mutableStateOf(PlaylistSort.Custom) }
+    var sort by remember(id) { mutableStateOf(PlaylistSort.Custom) }
     // "Custom order" is the order you put the songs in, so it is the list as stored; the rest sort a copy.
     val shown = remember(p.tracks, sort) {
         when (sort) {
@@ -107,42 +111,27 @@ fun PlaylistScreen(
             PlaylistSort.RecentlyAdded -> p.tracks.asReversed()
         }
     }
+    // Moving songs up and down edits the stored order, so editing always shows that order.
+    val visible = if (editing) p.tracks else shown
 
     val totalMin = (p.tracks.sumOf { it.durationMs ?: 0L } / 60_000L).toInt()
     val meta = "Duet · " + (if (p.tracks.size == 1) "1 song" else "${p.tracks.size} songs") + if (totalMin > 0) " · ${totalMin} min" else ""
-    app.duet.music.ui.components.PageChrome(onBack) {
+    app.duet.music.ui.components.PageChrome(onBack, action = {
+        app.duet.music.ui.components.RoundIconButton(
+            DuetIcons.Next, "Move playlist to another service", onClick = { onMigrate?.invoke() },
+        )
+    }) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = app.duet.music.ui.theme.DuetDimens.BottomSpace.dp)) {
             item {
                 // The hero: a square cover on the left, what this is and what is in it on the right.
-                Row(Modifier.padding(top = 18.dp, bottom = 16.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    app.duet.music.ui.components.TrackMosaic(p.tracks, size = 142)
-                    Column(Modifier.weight(1f).padding(bottom = 4.dp)) {
-                        Text(
-                            "PLAYLIST", style = DuetType.RowSub.copy(fontSize = 10.sp, letterSpacing = 0.9.sp, fontWeight = FontWeight.SemiBold),
-                            color = DuetColors.TextDim, maxLines = 1,
-                        )
-                        Text(DuetType.titled(p.name), style = DuetType.Display(26), maxLines = 3, overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = 4.dp, bottom = 6.dp))
-                        Text(meta, style = DuetType.RowSub.copy(fontSize = 11.sp), color = DuetColors.TextDim, maxLines = 2)
-                    }
-                }
+                PlaylistHero(p.tracks, p.name, kicker = null, meta = meta)
                 // One wide Play, then round buttons for everything else, as the design has it.
                 Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (p.tracks.isNotEmpty()) app.duet.music.ui.components.PlayPill(Modifier.weight(1f)) { onPlay(shown, 0) }
-                    if (p.tracks.isNotEmpty()) app.duet.music.ui.components.RoundIconButton(DuetIcons.Shuffle, "Shuffle ${p.name}") { onPlay(shown.shuffled(), 0) }
+                    if (visible.isNotEmpty()) app.duet.music.ui.components.PlayPill(Modifier.weight(1f)) { onPlay(visible, 0) }
+                    if (visible.isNotEmpty()) app.duet.music.ui.components.RoundIconButton(DuetIcons.Shuffle, "Shuffle ${p.name}") { onPlay(visible.shuffled(), 0) }
                     PlaylistDownloadButton(p.tracks, downloads)
                 }
-                // Sort is a plain word, not a control: it names the order in use and cycles through the rest.
-                if (p.tracks.size > 1) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "Sort: " + sort.label, style = DuetType.RowSub.copy(fontWeight = FontWeight.SemiBold), color = DuetColors.TextDim, maxLines = 1,
-                        modifier = Modifier.heightIn(min = 44.dp).clip(duetShape(8))
-                            .clickable(role = Role.Button, onClickLabel = "Change the order, now " + sort.label) {
-                                sort = PlaylistSort.entries[(sort.ordinal + 1) % PlaylistSort.entries.size]
-                            }
-                            .padding(vertical = 12.dp),
-                    )
-                }
+                if (visible.size > 1 && !editing) SortControl(sort) { sort = it }
                 if (p.tracks.isNotEmpty()) Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Chip("+ Add songs") { adding = true }
                     Chip(if (editing) "Done" else "Edit") { editing = !editing }
@@ -155,14 +144,14 @@ fun PlaylistScreen(
             if (p.tracks.isEmpty()) item {
                 EmptyState(icon = DuetIcons.Add, title = "No songs yet", body = "Tap Add songs, or hold any song and choose Add to playlist.")
             }
-            itemsIndexed(shown, key = { _, t -> t.key }) { i, t ->
+            itemsIndexed(visible, key = { _, t -> t.key }) { i, t ->
                 val loaded = t.key == playingKey
                 val offline = t.key in savedKeys
                 Row(
                     Modifier.fillMaxWidth().animateItem().heightIn(min = 56.dp).clip(duetShape(8))
                         // A swipe to the right puts the song next in the queue, the gesture the song menu also offers.
                         .then(if (editing) Modifier else Modifier.swipeToQueue { onAddToQueue(t) })
-                        .then(if (editing) Modifier else Modifier.trackClick(t) { onPlay(shown, i) }).padding(vertical = 6.dp),
+                        .then(if (editing) Modifier else Modifier.trackClick(t) { onPlay(visible, i) }).padding(vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -227,11 +216,56 @@ fun PlaylistScreen(
                                 app.duet.music.ui.components.SourceDot(listOf(t.sourceId), size = 7)
                             }
                         }
-                        IconButton(onClick = { playlists.add(id, t) }, modifier = Modifier.size(44.dp)) {
-                            Icon(DuetIcons.Add, contentDescription = "Add ${t.title} to ${p.name}", tint = DuetColors.Text, modifier = Modifier.size(20.dp))
+                        IconButton(onClick = { onAddToQueue(t) }, modifier = Modifier.size(44.dp)) {
+                            Icon(DuetIcons.Add, contentDescription = "Add ${t.title} to queue", tint = DuetColors.Text, modifier = Modifier.size(20.dp))
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/** The shared hero of a playlist or collection page: 142 dp mosaic cover, optional kicker, title and meta line. */
+@Composable
+internal fun PlaylistHero(tracks: List<Track>, title: String, kicker: String?, meta: String) {
+    Row(
+        Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 16.dp),
+        verticalAlignment = Alignment.Bottom,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        app.duet.music.ui.components.TrackMosaic(tracks, size = 142)
+        Column(Modifier.weight(1f).padding(bottom = 4.dp)) {
+            if (!kicker.isNullOrBlank()) Text(
+                kicker.uppercase(), style = DuetType.RowSub.copy(fontSize = 10.sp, letterSpacing = 0.9.sp, fontWeight = FontWeight.SemiBold),
+                color = DuetColors.TextDim, maxLines = 1,
+            )
+            Text(
+                DuetType.titled(title), style = DuetType.Display(26), maxLines = 3, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 4.dp, bottom = 6.dp).semantics { heading() },
+            )
+            Text(meta, style = DuetType.RowSub.copy(fontSize = 11.sp), color = DuetColors.TextDim, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** The left-aligned Sort word button; opens the four orders and applies the chosen one. */
+@Composable
+internal fun SortControl(sort: PlaylistSort, onSort: (PlaylistSort) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxWidth()) {
+        Text(
+            "Sort: " + sort.label, style = DuetType.RowSub.copy(fontWeight = FontWeight.SemiBold), color = DuetColors.TextDim, maxLines = 1,
+            modifier = Modifier.heightIn(min = 44.dp).clip(duetShape(8))
+                .clickable(role = Role.Button, onClickLabel = "Change the sort order, now " + sort.label) { open = true }
+                .padding(vertical = 12.dp),
+        )
+        androidx.compose.material3.DropdownMenu(open, onDismissRequest = { open = false }, containerColor = DuetColors.SurfaceRaised, shape = duetShape(8)) {
+            PlaylistSort.entries.forEach { s ->
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Text(s.label, color = if (s == sort) DuetColors.Accent else DuetColors.Text) },
+                    onClick = { open = false; onSort(s) },
+                )
             }
         }
     }
@@ -246,7 +280,7 @@ enum class PlaylistSort(val label: String) {
  * A drag to the right, far enough to mean it, queues the song. The row does not move with the finger: it is a
  * shortcut for the menu item, not a reveal, so nothing can be left half open.
  */
-private fun Modifier.swipeToQueue(onQueue: () -> Unit): Modifier = composed {
+internal fun Modifier.swipeToQueue(onQueue: () -> Unit): Modifier = composed {
     pointerInput(onQueue) {
         var travel = 0f
         detectHorizontalDragGestures(
@@ -260,7 +294,7 @@ private fun Modifier.swipeToQueue(onQueue: () -> Unit): Modifier = composed {
  * Download the whole list: a ring that fills while songs come down, a tick once every one is on the phone.
  */
 @Composable
-private fun PlaylistDownloadButton(tracks: List<Track>, downloads: app.duet.music.downloads.Downloads?) {
+internal fun PlaylistDownloadButton(tracks: List<Track>, downloads: app.duet.music.downloads.Downloads?) {
     if (downloads == null || tracks.isEmpty()) return
     val saved = downloads.saved.collectAsState().value.mapTo(HashSet()) { it.key }
     val busy = downloads.inProgress.collectAsState().value

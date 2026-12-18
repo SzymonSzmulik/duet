@@ -214,7 +214,10 @@ enum class Flag(val key: String, val default: Boolean, val title: String, val de
     TutorialSeen("ui.tutorialSeen", false, "Tutorial seen", "The first-launch tour was finished or skipped"),
     SkipSilence("play.skipSilence", false, "Skip silence", "Jump over quiet parts at the start and end of songs"),
     PauseOnUnplug("play.pauseOnUnplug", true, "Pause when headphones disconnect", "Stops the music instead of playing it out loud"),
+    /** Old inverse of [StopWhenSwiped], still read by Android's playback service. */
     KeepPlayingInBackground("play.keepPlaying.v2", false, "Keep playing after closing the app", "Off: swiping Duet away from recent apps stops the music"),
+    StopWhenSwiped("play.stopOnSwipe", true, "Stop when app is swiped away", "Off means it plays on in the background"),
+    AutoDownloadAppLikes("downloads.autoAppLikes", true, "Auto-download app likes", "Songs liked in Duet save offline"),
     LyricsButton("player.lyricsButton", true, "Lyrics button in the player", "Shows the Lyrics button on the full player"),
     SourceLine("player.sourceLine", true, "Source and quality in the player", "The line that says which service plays the song and how well"),
     AutoPlayRadioInCar("auto.playFavouriteRadio", false, "Play a favourite station in the car", "When Android Auto connects and nothing is playing, start the favourite station you listened to last"),

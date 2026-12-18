@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,7 +28,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -112,10 +115,11 @@ fun ErrorAlertHost(
             androidx.compose.runtime.key(alert.id) {
                 var shown by remember(alert.id) { mutableStateOf(false) }
                 LaunchedEffect(alert.id) { shown = true }
+                if (alert.error.ok) LaunchedEffect(alert.id) { delay(4500); onDismiss(alert.id) }
                 AnimatedVisibility(
                     visible = shown,
                     enter = slideInVertically(tween(260)) { -it } + fadeIn(tween(220)),
-                    exit = fadeOut(tween(160)),
+                    exit = slideOutVertically(tween(180)) { -it } + fadeOut(tween(160)),
                 ) {
                     ErrorBanner(alert, onDismiss)
                 }
@@ -127,23 +131,30 @@ fun ErrorAlertHost(
 @Composable
 private fun ErrorBanner(alert: ErrorAlert, onDismiss: (Long) -> Unit) {
     val shape = duetShape(14)
+    val ok = alert.error.ok
+    val tone = if (ok) Color(0xFF3FBF8F) else Color(0xFFFF6A5C)
+    val onTone = if (ok) Color(0xFF08241A) else Color(0xFF1A0B09)
     Row(
-        Modifier.fillMaxWidth().clip(shape).background(DuetColors.SurfaceRaised).border(1.dp, DuetColors.Line, shape)
+        Modifier.fillMaxWidth().clip(shape).background(DuetColors.SurfaceRaised).border(1.dp, tone, shape)
             .padding(start = 12.dp, top = 10.dp, bottom = 10.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Box(
-            Modifier.size(28.dp).clip(CircleShape).background(DuetColors.Accent),
+            Modifier.size(24.dp).clip(CircleShape).background(tone),
             contentAlignment = Alignment.Center,
         ) {
-            Text(if (alert.error.ok) "✓" else "!", color = DuetColors.OnAccent, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            Text(if (ok) "✓" else "!", color = onTone, fontWeight = FontWeight.Bold, fontSize = 13.sp)
         }
         Column(Modifier.weight(1f)) {
             Text(alert.error.title, style = DuetType.RowTitle, maxLines = 1)
             Text(alert.error.detail, style = DuetType.RowSub.copy(fontSize = 12.sp), color = DuetColors.TextDim, maxLines = 3)
-            Text(alert.error.code, style = DuetType.RowSub.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp),
-                color = DuetColors.TextDim, modifier = Modifier.padding(top = 2.dp))
+            Text(
+                alert.error.code,
+                style = DuetType.RowSub.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, letterSpacing = 0.4.sp),
+                color = Color(0xFFFFC0B8),
+                modifier = Modifier.padding(top = 4.dp).clip(duetShape(4)).background(Color.White.copy(alpha = 0.09f)).padding(horizontal = 5.dp, vertical = 1.dp),
+            )
         }
         if (alert.actionLabel != null && alert.onAction != null) Text(
             alert.actionLabel, style = DuetType.Chip.copy(fontSize = 13.sp), color = DuetColors.Accent,

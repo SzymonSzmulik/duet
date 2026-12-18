@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -39,6 +40,11 @@ import app.duet.music.extension.PlaylistEdit
 import app.duet.music.extension.SourceRegistry
 import app.duet.music.ui.library.AddSongsSheet
 import app.duet.music.ui.library.NameDialog
+import app.duet.music.ui.library.PlaylistDownloadButton
+import app.duet.music.ui.library.PlaylistHero
+import app.duet.music.ui.library.PlaylistSort
+import app.duet.music.ui.library.SortControl
+import app.duet.music.ui.library.swipeToQueue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.graphicsLayer
@@ -81,6 +87,12 @@ fun CollectionScreen(
     onRemoveFromLibrary: (suspend (Collection) -> Boolean)? = null,
     /** Shows a button that saves every song here to the device. */
     downloads: app.duet.music.downloads.Downloads? = null,
+    /** True while the loaded song is actually playing, for the moving bars on its row. */
+    playing: Boolean = false,
+    /** A swipe to queue or the recommended + button: puts a song at the end of the queue. */
+    onAddToQueue: (Track) -> Unit = {},
+    /** The top-right button: move this collection to another service, when the app offers it. */
+    onMigrate: (() -> Unit)? = null,
 ) {
     val source = sources[collection.sourceId]
     // Your own playlist on a service you're signed in to: add, take out, move and rename here; the service checks you may.
@@ -142,110 +154,163 @@ fun CollectionScreen(
         SearchKind.Playlists -> "Playlist"
         SearchKind.Songs, SearchKind.Videos -> ""
     }
-    val kicker = if (collection.sourceId == "local") "COLLECTION" else what.uppercase().ifBlank { "COLLECTION" }
-    val subtitle = listOf(collection.subtitle.removePrefix("$what · "), source?.manifest?.name).filterNot { it.isNullOrBlank() }.joinToString(" · ")
-    app.duet.music.ui.components.PageChrome(onBack) {
+    // Only Liked Songs and the library's own collections carry a kicker; albums and playlists do not.
+    val kicker = if (collection.sourceId == "local" || collection.id == "spotify:collection:tracks") "Collection" else null
+    val owner = collection.subtitle.removePrefix("$what · ").substringBefore(" · ").trim()
+        .takeIf { it.isNotEmpty() && !it.endsWith(" song") && !it.endsWith(" songs") }
+        ?: source?.manifest?.name ?: "Duet"
+    val savedKeys = downloads?.saved?.collectAsState()?.value.orEmpty().mapTo(HashSet()) { it.key }
+    var sort by remember(collection.key) { mutableStateOf(PlaylistSort.Custom) }
+    // Songs like the last one in the list, from the service it came from; empty when it has none.
+    var recommended by remember(collection.key) { mutableStateOf<List<Track>>(emptyList()) }
+    val seed = tracks?.lastOrNull()
+    LaunchedEffect(collection.key, seed?.key, tracks?.size) {
+        val from = seed
+        recommended = if (from == null) emptyList() else {
+            val have = tracks.orEmpty().mapTo(HashSet()) { it.key }
+            runCatching { sources[from.sourceId]?.similar(from).orEmpty() }.getOrDefault(emptyList())
+                .filter { it.key !in have }.distinctBy { it.key }.take(5)
+        }
+    }
+    app.duet.music.ui.components.PageChrome(onBack, action = {
+        app.duet.music.ui.components.RoundIconButton(
+            DuetIcons.Next, "Move playlist to another service", onClick = { onMigrate?.invoke() },
+        )
+    }) {
         val list = tracks
-        when {
-            list == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = DuetColors.Accent) }
-            list.isEmpty() && editable -> Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                EmptyState(icon = DuetIcons.Add, title = "No songs yet", body = "Tap Add songs to fill it.")
-                EditChip("+ Add songs") { adding = true }
-                note?.let { Text(it, style = DuetType.RowSub, color = DuetColors.Accent) }
+        if (list == null) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = DuetColors.Accent) }
+        else {
+            val shown = if (editing) list else when (sort) {
+                PlaylistSort.Custom -> list
+                PlaylistSort.Title -> list.sortedBy { it.title.lowercase() }
+                PlaylistSort.Artist -> list.sortedBy { it.artist.lowercase() }
+                PlaylistSort.RecentlyAdded -> list.asReversed()
             }
-            list.isEmpty() -> EmptyState(
-                icon = DuetIcons.Info,
-                title = if (failed) "Couldn't load the songs" else "No songs here",
-                body = if (failed) "Check your internet and open it again." else "This one has no songs Duet can play.",
-            )
-            else -> LazyColumn(
+            val totalMin = (list.sumOf { it.durationMs ?: 0L } / 60_000L).toInt()
+            val countLabel = if (list.size == 1) "1 song" else "${list.size} songs"
+            val meta = listOfNotNull(owner, countLabel, totalMin.takeIf { it > 0 }?.let { "$it min" }).joinToString(" · ")
+            LazyColumn(
                 Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = app.duet.music.ui.theme.DuetDimens.BottomSpace.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 item {
-                    // The same hero as a playlist: a square cover on the left, what this is and what is in it beside it.
-                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        val meta = (if (list.size == 1) "1 song" else "${list.size} songs") +
-                            (list.mapNotNull { it.durationMs }.sum().takeIf { it > 0 }?.let { " · " + (it / 60000) + " min" } ?: "")
-                        Row(Modifier.padding(top = 18.dp, bottom = 2.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            if (collection.artworkUrl != null || collection.kind == SearchKind.Artists) Artwork(
-                                collection.artworkUrl, seed = collection.key, size = 142,
-                                radius = if (collection.kind == SearchKind.Artists) 71 else 17,
-                            ) else app.duet.music.ui.components.TrackMosaic(list, size = 142)
-                            Column(Modifier.weight(1f).padding(bottom = 4.dp)) {
-                                Text(
-                                    kicker, style = DuetType.RowSub.copy(fontSize = 10.sp, letterSpacing = 0.9.sp, fontWeight = FontWeight.SemiBold),
-                                    color = DuetColors.TextDim, maxLines = 1,
-                                )
-                                Text(DuetType.titled(title), style = DuetType.Display(26), maxLines = 3, overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(top = 4.dp, bottom = 6.dp).semantics { heading() })
-                                Text(
-                                    listOf(subtitle, meta).filter { it.isNotBlank() }.joinToString(" · "),
-                                    style = DuetType.RowSub.copy(fontSize = 11.sp), color = DuetColors.TextDim, maxLines = 3,
-                                )
-                            }
+                    Column(Modifier.fillMaxWidth()) {
+                        PlaylistHero(list, title, kicker, meta)
+                        if (list.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            app.duet.music.ui.components.PlayPill(Modifier.weight(1f)) { onPlay(shown, 0) }
+                            app.duet.music.ui.components.RoundIconButton(DuetIcons.Shuffle, "Shuffle $title") { onPlay(shown.shuffled(), 0) }
+                            PlaylistDownloadButton(list, downloads)
                         }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            app.duet.music.ui.components.PlayPill(Modifier.weight(1f)) { onPlay(list, 0) }
-                            app.duet.music.ui.components.RoundIconButton(DuetIcons.Shuffle, "Shuffle $title") { onPlay(list.shuffled(), 0) }
-                            app.duet.music.ui.components.DownloadAllButton(list, downloads, sources)
-                        }
-                        if (editable) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (list.size > 1 && !editing) Box(Modifier.padding(bottom = 6.dp)) { SortControl(sort) { sort = it } }
+                        if (editable && list.isNotEmpty()) Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             EditChip("+ Add songs") { adding = true }
                             EditChip(if (editing) "Done" else "Edit") { editing = !editing }
                             if (editing) EditChip("Rename") { renaming = true }
                         }
                         if (editing && onRemoveFromLibrary != null && source?.canRemoveFromLibrary(collection) == true) EditChip("Delete playlist") { if (!busy) deleting = true }
-                        note?.let { Text(it, style = DuetType.RowSub, color = DuetColors.Accent, modifier = Modifier.padding(horizontal = 8.dp)) }
+                        note?.let { Text(it, style = DuetType.RowSub, color = DuetColors.Accent, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) }
                         if (onCopy != null && collection.kind != SearchKind.Artists) Text(
                             "+ Save to my playlists", style = DuetType.Chip, color = DuetColors.TextDim,
                             modifier = Modifier.clip(duetShape(20)).clickable(role = Role.Button) { onCopy(list) }.padding(horizontal = 12.dp, vertical = 8.dp),
                         )
                     }
                 }
-                itemsIndexed(list, key = { i, t -> "$i-${t.key}" }) { i, t ->
-                    Row(
-                        Modifier.fillMaxWidth().clip(duetShape(DuetDimens.RadiusTile))
-                            .then(if (editing) Modifier else Modifier.trackClick(t) { onPlay(list, i) }).padding(vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Artwork(t.artworkUrl, seed = t.key, size = 42, radius = 7)
-                        Column(Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                // The loaded song carries moving bars before its name, as every list in the app does.
-                                if (t.key == playingKey) app.duet.music.ui.components.PlayingBars(playing = true)
-                                Text(t.title, style = DuetType.RowTitle.copy(fontSize = 12.5f.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                    color = if (t.key == playingKey) DuetColors.Accent else DuetColors.Text)
+                if (list.isEmpty()) item {
+                    if (editable) Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        EmptyState(icon = DuetIcons.Add, title = "No songs yet", body = "Tap Add songs to fill it.")
+                        EditChip("+ Add songs") { adding = true }
+                    } else Column(Modifier.fillMaxWidth().padding(vertical = 24.dp)) {
+                        EmptyState(
+                            icon = DuetIcons.Info,
+                            title = if (failed) "Couldn't load the songs" else "No songs here",
+                            body = if (failed) "Check your internet and open it again." else "This one has no songs Duet can play.",
+                        )
+                    }
+                } else {
+                    itemsIndexed(shown, key = { i, t -> "$i-${t.key}" }) { i, t ->
+                        val loaded = t.key == playingKey
+                        val offline = t.key in savedKeys || (collection.sourceId == "local" && (collection.id == "downloaded" || collection.id == "cached"))
+                        val menu = app.duet.music.ui.components.LocalTrackMenu.current
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(duetShape(8))
+                                .then(if (editing) Modifier else Modifier.swipeToQueue { onAddToQueue(t) })
+                                .then(if (editing) Modifier else Modifier.trackClick(t) { onPlay(shown, i) }).padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Artwork(t.artworkUrl, seed = t.key, size = 44, radius = 6)
+                            Column(Modifier.weight(1f)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    // The loaded song carries moving bars before its name, as every list in the app does.
+                                    if (loaded) app.duet.music.ui.components.PlayingBars(playing = playing)
+                                    Text(t.title, style = DuetType.RowTitle.copy(fontSize = 12.5f.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                        color = if (loaded) DuetColors.Accent else DuetColors.Text, modifier = Modifier.weight(1f, fill = false))
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(t.artist, style = DuetType.RowSub, color = DuetColors.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false))
+                                    app.duet.music.ui.components.SourceDot(listOf(t.sourceId), size = 7)
+                                    if (offline) Icon(DuetIcons.Check, contentDescription = "Saved on this phone", tint = DuetColors.TextDim, modifier = Modifier.size(13.dp))
+                                }
                             }
-                            SourceLine(t.artist, sourceIds = listOf(t.sourceId))
-                        }
-                        if (editing) {
-                            fun swapped(l: List<Track>, a: Int) = l.toMutableList().also { m -> val x = m[a]; m[a] = m[a - 1]; m[a - 1] = x }
-                            IconButton(onClick = { change(PlaylistEdit.MoveUp(i)) { tracks = tracks?.let { swapped(it, i) } } }, enabled = !busy && i > 0) {
-                                Icon(DuetIcons.ChevronDown, "Move ${t.title} up", tint = DuetColors.Text, modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = 180f })
+                            if (editing) {
+                                fun swapped(l: List<Track>, a: Int) = l.toMutableList().also { m -> val x = m[a]; m[a] = m[a - 1]; m[a - 1] = x }
+                                IconButton(onClick = { change(PlaylistEdit.MoveUp(i)) { tracks = tracks?.let { swapped(it, i) } } }, enabled = !busy && i > 0) {
+                                    Icon(DuetIcons.ChevronDown, "Move ${t.title} up", tint = DuetColors.Text, modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = 180f })
+                                }
+                                IconButton(onClick = { change(PlaylistEdit.MoveUp(i + 1)) { tracks = tracks?.let { swapped(it, i + 1) } } }, enabled = !busy && i < list.lastIndex) {
+                                    Icon(DuetIcons.ChevronDown, "Move ${t.title} down", tint = DuetColors.Text, modifier = Modifier.size(20.dp))
+                                }
+                                IconButton(onClick = { change(PlaylistEdit.Remove(i, t)) { tracks = tracks?.filterIndexed { j, _ -> j != i } } }, enabled = !busy) {
+                                    Icon(DuetIcons.Clear, "Remove ${t.title} from playlist", tint = DuetColors.TextDim, modifier = Modifier.size(20.dp))
+                                }
+                            } else {
+                                t.durationMs?.let { Text(formatTime(it), style = DuetType.RowSub, color = DuetColors.TextDim, maxLines = 1) }
+                                if (onRemove != null) IconButton(onClick = { if (askBeforeRemove) removing = t else onRemove(t) }, modifier = Modifier.size(44.dp)) {
+                                    Icon(DuetIcons.Clear, if (askBeforeRemove) "Remove download" else "Remove from playlist", tint = DuetColors.TextDim, modifier = Modifier.size(20.dp))
+                                }
+                                IconButton(onClick = { menu(t) }, modifier = Modifier.size(44.dp)) {
+                                    Icon(DuetIcons.More, contentDescription = "More options for ${t.title}", tint = DuetColors.TextDim, modifier = Modifier.size(20.dp))
+                                }
                             }
-                            IconButton(onClick = { change(PlaylistEdit.MoveUp(i + 1)) { tracks = tracks?.let { swapped(it, i + 1) } } }, enabled = !busy && i < list.lastIndex) {
-                                Icon(DuetIcons.ChevronDown, "Move ${t.title} down", tint = DuetColors.Text, modifier = Modifier.size(20.dp))
-                            }
-                            IconButton(onClick = { change(PlaylistEdit.Remove(i, t)) { tracks = tracks?.filterIndexed { j, _ -> j != i } } }, enabled = !busy) {
-                                Icon(DuetIcons.Clear, "Remove ${t.title} from playlist", tint = DuetColors.TextDim, modifier = Modifier.size(20.dp))
-                            }
-                        } else t.durationMs?.let { Text(formatTime(it), style = DuetType.RowSub, color = DuetColors.TextDim) }
-                        if (onRemove != null) IconButton(onClick = { if (askBeforeRemove) removing = t else onRemove(t) }) {
-                            Icon(DuetIcons.Clear, if (askBeforeRemove) "Remove download" else "Remove from playlist", tint = DuetColors.TextDim, modifier = Modifier.size(20.dp))
                         }
                     }
-                }
-                // The count and length again at the end, so a long list says what it held without scrolling back.
-                item {
-                    Text(
-                        (if (list.size == 1) "1 song" else "${list.size} songs") +
-                            (list.mapNotNull { it.durationMs }.sum().takeIf { it > 0 }?.let { " · " + (it / 60000) + " min" } ?: ""),
-                        style = DuetType.RowSub, color = DuetColors.TextDim,
-                        modifier = Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 4.dp),
-                    )
+                    // The count and length again at the end, so a long list says what it held without scrolling back.
+                    item {
+                        Text(
+                            countLabel + if (totalMin > 0) " · $totalMin min" else "",
+                            style = DuetType.RowSub, color = DuetColors.TextDim,
+                            modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp),
+                        )
+                    }
+                    // Songs like the ones already here; "+" puts one in the queue without leaving the page.
+                    if (recommended.isNotEmpty()) {
+                        item {
+                            Text(DuetType.titled("Recommended songs"), style = DuetType.SectionTitle, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
+                        }
+                        itemsIndexed(recommended, key = { _, t -> "rec-" + t.key }) { i, t ->
+                            Row(
+                                Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(duetShape(8))
+                                    .trackClick(t) { onPlay(recommended, i) }.padding(vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Artwork(t.artworkUrl, seed = t.key, size = 44, radius = 6)
+                                Column(Modifier.weight(1f)) {
+                                    Text(t.title, style = DuetType.RowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text(t.artist, style = DuetType.RowSub, color = DuetColors.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false))
+                                        app.duet.music.ui.components.SourceDot(listOf(t.sourceId), size = 7)
+                                    }
+                                }
+                                IconButton(onClick = { onAddToQueue(t) }, modifier = Modifier.size(44.dp)) {
+                                    Icon(DuetIcons.Add, contentDescription = "Add ${t.title} to queue", tint = DuetColors.Text, modifier = Modifier.size(20.dp))
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

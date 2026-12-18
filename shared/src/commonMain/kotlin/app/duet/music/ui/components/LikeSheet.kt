@@ -60,7 +60,7 @@ fun LikeSheet(
                 LikeOption(
                     title = serviceName,
                     detail = if (signedIn) "Save to your $serviceName liked songs" else "Sign in to $serviceName to save likes there",
-                    sourceIds = listOf(track.sourceId),
+                    sourceIds = serviceSources(serviceName).ifEmpty { listOf(track.sourceId) },
                 ) { onPick(LikeWhere.Service) }
             }
             LikeOption(
@@ -71,11 +71,20 @@ fun LikeSheet(
                 LikeOption(
                     title = "Both",
                     detail = "$serviceName and Duet app",
+                    sourceIds = listOf("ytmusic", "spotify"),
                 ) { onPick(LikeWhere.Both) }
             }
             Spacer(Modifier.height(8.dp))
         }
     }
+}
+
+/** The source id a provider name stands for, so its dot is that service's own colour. */
+private fun serviceSources(serviceName: String?): List<String> = when {
+    serviceName == null -> emptyList()
+    serviceName.contains("Spotify", ignoreCase = true) -> listOf("spotify")
+    serviceName.contains("YouTube", ignoreCase = true) -> listOf("ytmusic")
+    else -> emptyList()
 }
 
 @Composable

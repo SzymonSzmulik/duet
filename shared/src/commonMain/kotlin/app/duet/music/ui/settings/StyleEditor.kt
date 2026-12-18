@@ -109,28 +109,50 @@ fun StyleEditor(settings: AppSettings, editing: CustomLook?, onClose: () -> Unit
     var base by rememberSaveable { mutableStateOf(startBase) }
     var accent by rememberSaveable { mutableStateOf(editing?.accent ?: settings.accent.value) }
     var name by rememberSaveable { mutableStateOf(editing?.name ?: "") }
+    var editKey by rememberSaveable { mutableStateOf(editing?.id ?: "") }
+    val editId = editKey.ifEmpty { null }
     var changes by remember { mutableStateOf(editing?.changes ?: settings.customLooks.value.firstOrNull { it.id == current.id }?.changes.orEmpty()) }
     var pasting by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
+    var tip by rememberSaveable { mutableStateOf(0) }
     val clipboard = LocalClipboardManager.current
-    val now = CustomLook(editing?.id ?: "draft", name, base, accent, changes)
+    val now = CustomLook(editId ?: "draft", name, base, accent, changes)
     val nowStyle = styleOf(now)
     val draft = nowStyle.let { if (current.isLight) it.light() else it }
+    val savedLooks = settings.customLooks.value
 
+    fun lookFrom(id: String?) = CustomLook(id ?: (CustomLook.ID_PREFIX + Random.nextLong(1L shl 40).toString(36)),
+        CustomLook.cleanName(name.ifBlank { "My style" }), base, accent, LookKnob.entries.associate { it.name to it.valueIn(nowStyle) })
     fun save() {
-        val look = CustomLook(editing?.id ?: (CustomLook.ID_PREFIX + Random.nextLong(1L shl 40).toString(36)), CustomLook.cleanName(name), base, accent,
-            LookKnob.entries.associate { it.name to it.valueIn(nowStyle) })
+        val look = lookFrom(editId)
         settings.saveCustomLook(look)
         settings.chooseStyle(look.id, look.accent)
         onClose()
     }
+    fun saveAsNew() {
+        val look = lookFrom(null)
+        settings.saveCustomLook(look)
+        settings.chooseStyle(look.id, look.accent)
+        onClose()
+    }
+    fun resetToDefault() {
+        val stock = DuetStyles.first()
+        base = stock.id; changes = emptyMap(); accent = stock.accent; name = ""; status = "Reset to default."
+    }
+    fun loadLook(look: CustomLook) { editKey = look.id; base = look.base; accent = look.accent; changes = look.changes; name = look.name; status = "" }
     fun copy(text: String, what: String) { clipboard.setText(AnnotatedString(text)); status = "$what copied." }
 
     Column(Modifier.fillMaxSize().duetGround().statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.padding(start = 4.dp, top = 8.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) { Icon(DuetIcons.Back, contentDescription = "Close without saving", tint = DuetColors.Text) }
-            Text(DuetType.titled(if (editing == null) "New style" else "Edit style"), style = DuetType.ScreenTitle.copy(fontSize = 22.sp), modifier = Modifier.weight(1f))
-            StepButton("Save", filled = true) { save() }
+            Text(DuetType.titled(if (editId == null) "New style" else "Edit style"), style = DuetType.ScreenTitle.copy(fontSize = 22.sp), modifier = Modifier.weight(1f))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.clip(duetShape(8)).border(1.dp, DuetColors.Line, duetShape(8))
+                        .selectable(false, role = Role.Button, onClick = { resetToDefault() }).padding(horizontal = 9.dp, vertical = 7.dp),
+                ) { Text("Reset to Default", style = DuetType.RowSub.copy(fontSize = 11.sp), color = DuetColors.Text) }
+                StepButton("Save", filled = true) { save() }
+            }
         }
         // On a computer the preview and the settings sit side by side, each scrolling on its own.
         val wide = app.duet.music.ui.desktop.LocalDesktop.current
@@ -139,7 +161,13 @@ fun StyleEditor(settings: AppSettings, editing: CustomLook?, onClose: () -> Unit
             EditorSection("Start from") {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     app.duet.music.ui.theme.StyleTemplates.forEach { st ->
-                        Chip(st.lookName, st.id == base) { base = st.id; changes = emptyMap(); accent = st.accent }
+                        Chip(st.lookName, editId == null && st.id == base && changes.isEmpty()) { base = st.id; changes = emptyMap(); accent = st.accent; editKey = "" }
+                    }
+                }
+                if (savedLooks.isNotEmpty()) {
+                    Text("Your styles", style = DuetType.RowSub, color = DuetColors.TextDim)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        savedLooks.forEach { look -> Chip(look.name, editId == look.id) { loadLook(look) } }
                     }
                 }
                 OutlinedTextField(
@@ -150,6 +178,28 @@ fun StyleEditor(settings: AppSettings, editing: CustomLook?, onClose: () -> Unit
                     ),
                     modifier = Modifier.fillMaxWidth(),
                 )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StepButton("Save as new style", filled = false) { saveAsNew() }
+                }
+                if (status.isNotEmpty()) Text(status, style = DuetType.RowSub, color = DuetColors.Accent)
+            }
+            EditorSection("Guided tips") {
+                val tips = listOf(
+                    "Style editor" to "This is the style editor. It controls the whole look — every change previews live on the phone. Tap Next to see each tip.",
+                    "Colour" to "Theme: System, Light or Dark. Highlight colour: 8 presets or any custom colour. It colours play buttons, the active tab, progress bars, the now-playing title and on toggles.",
+                    "Shape & size" to "Corners rounds every card, cover and button. Cover size scales the artwork in Now Playing. Text size scales every label in the app.",
+                    "Appearance" to "Background: flat, song glow, grain or dot grid. Glow strength controls the song-colour wash. Font changes the whole typeface. Cards: opaque, background, song colour or glass.",
+                    "Player & tabs" to "Player background: plain, song colour, blurred cover or opaque. Cover shape: rounded, circle or sharp. Play button, seek bar, tab bar shape, tab names and title alignment.",
+                    "Make new styles" to "Type a name above and tap “Save as new style” for a fresh copy. Switch between saved styles with the chips. Reset to Default brings back the stock look.",
+                )
+                val t = tips[tip.coerceIn(0, tips.lastIndex)]
+                Text("${tip + 1} / ${tips.size}", fontSize = 10.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold, color = DuetColors.TextDim)
+                Text(t.first, style = DuetType.RowTitle)
+                Text(t.second, style = DuetType.RowSub, color = DuetColors.TextDim)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (tip > 0) Chip("Back", false) { tip-- }
+                    Chip(if (tip >= tips.lastIndex) "Restart" else "Next", false) { tip = if (tip >= tips.lastIndex) 0 else tip + 1 }
+                }
             }
             (if (wide) Sections + DesktopSections else Sections).forEach { (title, knobs) ->
                 EditorSection(title) {
