@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -81,6 +82,8 @@ data class HomeUi(
     val radioSeeds: List<Track> = emptyList(),
     /** Songs in each mix, by seed key; missing until loaded. */
     val mixCounts: Map<String, Int> = emptyMap(),
+    /** Your own playlists shown as mixes (names, art and source dots); empty falls back to radio seeds. */
+    val mixes: List<HomeShortcut> = emptyList(),
     val showRadio: Boolean = true,
     /** The services Home can show, as (id, short name, colour); the switch only appears with two or more. */
     val services: List<Triple<String, String, Long>> = emptyList(),
@@ -95,6 +98,8 @@ data class HomeUi(
      * yet; once something plays, the mini player does this job and the card would say the same thing twice.
      */
     val resume: Track? = null,
+    /** How far into [resume] the player is, for the "left" time. */
+    val resumePositionMs: Long = 0L,
 )
 
 /** One small tile at the top of Home, and one cell of "Jump back in". */
@@ -160,8 +165,12 @@ fun HomeScreen(
                     }),
                     style = DuetType.Display(if (desktop) 26 else 23), maxLines = 2, modifier = Modifier.weight(1f),
                 )
-                // One plain Settings icon; the account lives inside Settings.
-                IconButton(onClick = onSettings, modifier = Modifier.size(DuetDimens.MinTouchTarget.dp)) {
+                // A round surface button with the plain Settings icon; the account lives inside Settings.
+                Box(
+                    Modifier.size(DuetDimens.MinTouchTarget.dp).clip(CircleShape).background(DuetColors.Surface)
+                        .clickable(role = Role.Button, onClickLabel = "Settings", onClick = onSettings),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Icon(DuetIcons.Settings, contentDescription = "Settings", tint = DuetColors.Text, modifier = Modifier.size(22.dp))
                 }
             }
@@ -172,11 +181,13 @@ fun HomeScreen(
         // played. Everything the services add sits after those, so the page opens the same way every time.
 
         // Pick up where you left off, only on a cold start: once a song is loaded the mini player says this.
-        ui.resume?.let { t -> ResumeCard(t, side) { onPlay(listOf(t), 0) } }
+        ui.resume?.let { t -> ResumeCard(t, ui.resumePositionMs, side) { onPlay(listOf(t), 0) } }
 
-        // Your mixes: endless mixes seeded by what you played, as plain cards like every other shelf.
-        if (ui.showRadio && ui.radioSeeds.isNotEmpty()) Shelf("Your mixes", onSeeAll?.let { { it("Your mixes") } }) {
-            items(ui.radioSeeds, key = { "radio-" + it.key }) { seed -> MixCard(seed, ui.mixCounts[seed.key]) { onStartRadio(seed) } }
+        // Your mixes: your own playlists when you have some, otherwise endless mixes seeded by what you played.
+        if (ui.showRadio && (ui.mixes.isNotEmpty() || ui.radioSeeds.isNotEmpty())) Shelf("Your mixes", onSeeAll?.let { { it("Your mixes") } }) {
+            if (ui.mixes.isNotEmpty()) items(ui.mixes, key = { "mix-" + it.key }) { m ->
+                Card(m.artworkUrl, m.title, m.subtitle, round = false, size = cardSize(), seed = "mix-" + m.key, sourceIds = m.sourceIds, onClick = m.onClick)
+            } else items(ui.radioSeeds, key = { "radio-" + it.key }) { seed -> MixCard(seed, ui.mixCounts[seed.key]) { onStartRadio(seed) } }
         }
 
         // "Jump back in": two columns of small tiles, each naming what it is and whose it is.
@@ -185,7 +196,7 @@ fun HomeScreen(
                 HomeShortcut(t.key, t.title, t.artworkUrl, t.artist, listOf(t.sourceId)) { onPlay(ui.recent, i) }
             }
         }
-        if (ui.showJumpBackIn && jump.size > 1) JumpBackIn(jump.take(6), side, onSeeAll?.let { { it("Jump back in") } })
+        if (ui.showJumpBackIn && jump.size > 1) JumpBackIn(jump.take(4), side, onSeeAll?.let { { it("Jump back in") } })
 
         if (ui.showRecent && ui.recent.isNotEmpty()) Shelf("Recently played", onSeeAll?.let { { it("Recently played") } }) {
             items(ui.recent.take(12).size) { i -> SongCard(ui.recent[i]) { onPlay(ui.recent, i) } }
@@ -231,7 +242,7 @@ fun HomeScreen(
  * Shown only while the player is empty, so it never repeats what the mini player already says.
  */
 @Composable
-private fun ResumeCard(t: Track, side: Dp, onPlay: () -> Unit) {
+private fun ResumeCard(t: Track, positionMs: Long, side: Dp, onPlay: () -> Unit) {
     Row(
         Modifier.padding(horizontal = side).fillMaxWidth().clip(duetShape(12)).background(DuetColors.Surface)
             .pressScale().trackClick(t, onPlay).padding(end = 12.dp),
@@ -250,7 +261,7 @@ private fun ResumeCard(t: Track, side: Dp, onPlay: () -> Unit) {
             Text(
                 listOfNotNull(
                     t.artist.takeIf { it.isNotBlank() },
-                    t.durationMs?.takeIf { it > 0 }?.let { formatTime(it) + " left" },
+                    t.durationMs?.takeIf { it > 0 }?.let { formatTime((it - positionMs).coerceAtLeast(0)) + " left" },
                 ).joinToString(" · "),
                 style = DuetType.RowSub.copy(fontSize = 12.sp), color = DuetColors.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )

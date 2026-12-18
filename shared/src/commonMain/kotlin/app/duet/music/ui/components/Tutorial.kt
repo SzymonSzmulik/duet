@@ -13,6 +13,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,7 +21,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -29,7 +30,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,7 +45,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -184,12 +190,12 @@ private fun LoadLine() {
     }
 }
 
-/** A full-screen interactive tour card over the real screen opened for the current step. */
+/** A compact interactive tour card placed just below (or above) the spotlight, over the real screen for the step. */
 @Composable
 fun TutorialOverlay(steps: List<TutorialStep>, index: Int, onBack: () -> Unit, onNext: () -> Unit, onSkip: () -> Unit) {
     val step = steps.getOrNull(index) ?: return
     val last = index >= steps.lastIndex
-    Box(Modifier.fillMaxSize().drawBehind {
+    BoxWithConstraints(Modifier.fillMaxSize().drawBehind {
         val dim = Color(0xFF050508).copy(alpha = 0.68f)
         val hole = step.spotlight
         if (hole == null) {
@@ -211,27 +217,46 @@ fun TutorialOverlay(steps: List<TutorialStep>, index: Int, onBack: () -> Unit, o
             )
         }
     }.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onNext)) {
+        val density = LocalDensity.current
+        var cardHeightPx by remember { mutableStateOf(0) }
+        val cardWidth = minOf(300.dp, maxWidth - 24.dp)
+        val gapPx = with(density) { 10.dp.toPx() }
+        val marginPx = with(density) { 12.dp.toPx() }
+        val maxW = constraints.maxWidth.toFloat()
+        val maxH = constraints.maxHeight.toFloat()
+        val estimate = if (cardHeightPx > 0) cardHeightPx.toFloat() else with(density) { 190.dp.toPx() }
+        val xPx = ((maxW - cardWidth.value * density.density) / 2f).coerceAtLeast(0f)
+        val yPx = step.spotlight?.let { hole ->
+            val below = (hole.y + hole.h) * maxH + gapPx
+            val above = hole.y * maxH - estimate - gapPx
+            when {
+                below + estimate <= maxH - marginPx -> below
+                above >= marginPx -> above
+                else -> (maxH - estimate - marginPx).coerceAtLeast(marginPx)
+            }
+        } ?: ((maxH - estimate) / 2f).coerceAtLeast(marginPx)
         Column(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(12.dp)
-                .widthIn(max = 460.dp)
+            Modifier.offset { IntOffset(xPx.toInt(), yPx.toInt()) }
+                .width(cardWidth)
+                .onSizeChanged { cardHeightPx = it.height }
                 .clip(duetShape(16)).background(DuetColors.SurfaceRaised)
                 .border(1.dp, DuetColors.Line, duetShape(16))
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {})
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("${index + 1} / ${steps.size}", fontSize = 10.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold, color = DuetColors.TextDim, modifier = Modifier.weight(1f))
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     steps.indices.forEach { i ->
                         val w by animateDpAsState(if (i == index) 14.dp else 5.dp, label = "tourDot")
-                        Box(Modifier.size(width = w, height = 5.dp).clip(CircleShape).background(if (i == index) Color.White else Color.White.copy(alpha = 0.22f)))
+                        Box(Modifier.size(width = w, height = 5.dp).clip(CircleShape).background(if (i == index) DuetColors.Text else DuetColors.Text.copy(alpha = 0.22f)))
                     }
                 }
             }
-            Text(step.title, style = DuetType.SectionTitle.copy(fontSize = 18.sp))
-            Text(step.body, style = DuetType.RowSub, color = DuetColors.TextDim, lineHeight = 19.sp)
-            Spacer(Modifier.height(2.dp))
+            Text(step.title, style = DuetType.SectionTitle.copy(fontSize = 17.sp))
+            Text(step.body, style = DuetType.RowSub, color = DuetColors.TextDim, lineHeight = 17.sp)
+            Spacer(Modifier.height(1.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 TutorialButton("Skip", filled = false, onClick = onSkip)
                 Spacer(Modifier.weight(1f))

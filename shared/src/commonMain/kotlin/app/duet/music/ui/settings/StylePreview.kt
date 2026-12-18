@@ -77,9 +77,8 @@ internal fun StylePreview(style: DuetStyle, accent: Long, modifier: Modifier) {
             if (LocalDesktop.current) Column(modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Frame(Modifier.fillMaxWidth(), DeskW, DeskH) { DesktopPicture(player = false) }
                 Frame(Modifier.fillMaxWidth(), DeskW, DeskH) { DesktopPicture(player = true) }
-            } else Row(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
-                Frame(Modifier.width(156.dp), PhoneW, PhoneH) { HomePicture() }
-                Frame(Modifier.width(156.dp), PhoneW, PhoneH) { PlayerPicture() }
+            } else Box(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                Frame(Modifier.width(200.dp), PhoneW, PhoneH) { HomePicture() }
             }
         }
     }

@@ -56,13 +56,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -166,8 +169,8 @@ fun SettingsScreen(
                     .padding(bottom = app.duet.music.ui.theme.DuetDimens.BottomSpace.dp),
             ) {
                 Text(
-                    DuetType.titled("Settings"), style = DuetType.ScreenTitle.copy(fontSize = 24.sp),
-                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 14.dp),
+                    DuetType.titled("Settings"), style = DuetType.ScreenTitle,
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 14.dp),
                 )
                 ProfileRow(sources) { onOpenGroup(SettingsGroup.Services) }
                 Heading("Accounts")
@@ -207,7 +210,7 @@ fun SettingsScreen(
                     }
                     if (connected.isNotEmpty()) {
                         var confirm by remember { mutableStateOf(false) }
-                        NavRow(title = "Sign out of all accounts", detail = "Signs out of " + connected.joinToString(", ") { it.manifest.name }, icon = DuetIcons.Clear) { confirm = true }
+                        NavRow(title = "Sign out of all accounts", detail = "Signs out of " + connected.joinToString(", ") { it.manifest.name }, icon = DuetIcons.Clear, danger = true) { confirm = true }
                         if (confirm) app.duet.music.ui.components.ConfirmDialog(
                             "Sign out of all accounts?",
                             "Duet will sign out of " + connected.joinToString(", ") { it.manifest.name } + ". Your downloads and playlists stay on this device.",
@@ -268,13 +271,13 @@ private fun AppearanceGroup(settings: AppSettings, onEditStyle: (String?) -> Uni
                 Spacer(Modifier.width(14.dp))
                 Text("Theme", style = DuetType.RowTitle, modifier = Modifier.weight(1f))
                 Row(
-                    Modifier.clip(duetShape(9)).background(DuetColors.SurfaceRaised).padding(2.dp),
+                    Modifier.clip(duetShape(9)).background(DuetColors.SurfaceRaised).border(1.dp, DuetColors.Line, duetShape(9)).padding(2.dp),
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     themes.forEach { t ->
                         val chosen = t == theme
                         Box(
-                            Modifier.clip(duetShape(7)).background(if (chosen) DuetColors.Text.copy(alpha = 0.14f) else Color.Transparent)
+                            Modifier.clip(duetShape(7)).background(if (chosen) DuetColors.Text.copy(alpha = if (style.isLight) 0.16f else 0.14f) else Color.Transparent)
                                 .selectable(chosen, role = Role.RadioButton) {
                                     when (t) {
                                         "Light" -> settings.setLightMode(true)
@@ -302,7 +305,12 @@ private fun AppearanceGroup(settings: AppSettings, onEditStyle: (String?) -> Uni
                 Icon(DuetIcons.Info, null, tint = DuetColors.TextDim, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(14.dp))
                 Text("Highlight colour", style = DuetType.RowTitle, modifier = Modifier.weight(1f))
-                Box(Modifier.size(24.dp).clip(CircleShape).background(Color(accent)).border(1.dp, DuetColors.Line, CircleShape))
+                Box(
+                    Modifier.size(26.dp).clip(CircleShape).background(DuetColors.SurfaceRaised).border(1.dp, DuetColors.TextDim.copy(alpha = 0.45f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(Modifier.size(20.dp).clip(CircleShape).background(Color(accent)).border(1.dp, DuetColors.Line, CircleShape))
+                }
                 Spacer(Modifier.width(8.dp))
                 Icon(DuetIcons.ChevronRight, null, tint = DuetColors.TextDim, modifier = Modifier.size(20.dp))
             }
@@ -345,7 +353,7 @@ private fun HighlightPicker(accent: Long, onPick: (Long) -> Unit, onDismiss: () 
                             ) {
                                 Box(
                                     Modifier.size(32.dp).clip(CircleShape).background(Color(argb))
-                                        .then(if (selected) Modifier.border(2.dp, DuetColors.Text, CircleShape) else Modifier),
+                                        .border(if (selected) 2.dp else 1.dp, if (selected) DuetColors.Text else DuetColors.TextDim.copy(alpha = 0.4f), CircleShape),
                                 )
                             }
                         }
@@ -506,12 +514,15 @@ private fun StorageGroup(settings: AppSettings, downloads: Downloads?, cache: ap
 @Composable
 private fun AboutGroup(appVersion: String, updates: AppUpdates?, sources: SourceRegistry, onShowTutorial: () -> Unit, onOpenErrorCodes: () -> Unit) {
     var showNotices by remember { mutableStateOf(false) }
+    var showPrivacy by remember { mutableStateOf(false) }
     val connected = connectedServices(sources)
     Column {
         SettingsCard {
             InfoRow("Version", appVersion, icon = DuetIcons.Info)
             NavRow(title = "Show the tutorial", detail = "Replay the interactive walkthrough", icon = DuetIcons.Info, onClick = onShowTutorial)
             NavRow(title = "Error codes", detail = "What each pop-out error code means", icon = DuetIcons.Info, onClick = onOpenErrorCodes)
+            NavRow(title = "Privacy", detail = if (showPrivacy) "Tap to hide" else "Your data stays on this device", icon = DuetIcons.Info) { showPrivacy = !showPrivacy }
+            if (showPrivacy) InfoRow("Privacy", "No tracking. Library, history, downloads and settings stay on this phone.", icon = DuetIcons.Info)
             if (updates != null) {
                 val update by updates.state.collectAsState()
                 NavRow(
@@ -542,7 +553,7 @@ private fun AboutGroup(appVersion: String, updates: AppUpdates?, sources: Source
             }
             if (connected.isNotEmpty()) {
                 var confirm by remember { mutableStateOf(false) }
-                NavRow(title = "Sign out of all accounts", detail = "Signs out of " + connected.joinToString(", ") { it.manifest.name }, icon = DuetIcons.Clear) { confirm = true }
+                NavRow(title = "Sign out of all accounts", detail = "Signs out of " + connected.joinToString(", ") { it.manifest.name }, icon = DuetIcons.Clear, danger = true) { confirm = true }
                 if (confirm) app.duet.music.ui.components.ConfirmDialog(
                     "Sign out of all accounts?",
                     "Duet will sign out of " + connected.joinToString(", ") { it.manifest.name } + ". Your downloads and playlists stay on this device.",
@@ -568,7 +579,7 @@ private fun ServiceRow(p: SourceProvider, onClick: () -> Unit) {
         ServiceLogo(p.manifest.id)
         Column(Modifier.weight(1f)) {
             Text(serviceTitle(p), style = DuetType.RowTitle)
-            Text(accountStatusOf(p), style = DuetType.RowSub, color = DuetColors.TextDim, maxLines = 1)
+            Text(accountStatusOf(p).removePrefix("Signed in as "), style = DuetType.RowSub, color = DuetColors.TextDim, maxLines = 1)
         }
         Icon(DuetIcons.ChevronRight, null, tint = DuetColors.TextDim, modifier = Modifier.size(20.dp))
     }
@@ -609,7 +620,7 @@ private fun serviceTitle(p: SourceProvider): String =
 
 /** Spotify first, YouTube Music next, then anything else. */
 private fun orderedServices(sources: SourceRegistry): List<SourceProvider> =
-    sources.providers.sortedBy { p ->
+    sources.music.sortedBy { p ->
         when {
             p.manifest.id.endsWith("spotify") -> 0
             p.manifest.id.endsWith("ytmusic") -> 1
@@ -655,16 +666,38 @@ private fun ServiceLogo(sourceId: String) {
     }
 }
 
-/** A group of rows on a 19 dp rounded surface card with a subtle border. */
+/** A group of rows on a 19 dp rounded surface card with a subtle border and hairline dividers between rows. */
 @Composable
-private fun SettingsCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+private fun SettingsCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val shape = RoundedCornerShape(19.dp)
-    Column(
-        modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(shape)
-            .background(DuetColors.Surface)
-            .border(1.dp, DuetColors.Line.copy(alpha = 0.55f), shape),
+    val dividerYs = remember { mutableStateListOf<Int>() }
+    val divider = DuetColors.Line.copy(alpha = 0.55f)
+    Layout(
         content = content,
-    )
+        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(shape)
+            .background(DuetColors.Surface)
+            .border(1.dp, divider, shape)
+            .drawBehind {
+                val stroke = 1.dp.toPx()
+                val inset = 14.dp.toPx()
+                dividerYs.forEach { y ->
+                    drawLine(divider, Offset(inset, y.toFloat()), Offset(size.width - inset, y.toFloat()), strokeWidth = stroke)
+                }
+            },
+    ) { measurables, constraints ->
+        val width = constraints.maxWidth
+        val placeables = measurables.map { it.measure(constraints.copy(minWidth = width, maxWidth = width)) }
+        dividerYs.clear()
+        var total = 0
+        placeables.forEachIndexed { i, p ->
+            if (i > 0) dividerYs.add(total)
+            total += p.height
+        }
+        layout(width, total) {
+            var y = 0
+            placeables.forEach { p -> p.placeRelative(0, y); y += p.height }
+        }
+    }
 }
 
 /** A heading over a group of rows (every Settings page uses this one): uppercase, small, bold, dim. */
@@ -951,7 +984,9 @@ private fun InfoRow(title: String, value: String, icon: ImageVector? = null) {
 }
 
 @Composable
-private fun NavRow(title: String, detail: String, dot: Color? = null, icon: ImageVector? = null, onClick: () -> Unit) {
+private fun NavRow(title: String, detail: String, dot: Color? = null, icon: ImageVector? = null, danger: Boolean = false, onClick: () -> Unit) {
+    val dangerColor = if (app.duet.music.ui.theme.LocalStyle.current.isLight) Color(0xFFC62828) else Color(0xFFFF6B6B)
+    val titleColor = if (danger) dangerColor else DuetColors.Text
     Row(
         Modifier.fillMaxWidth().heightIn(min = DuetDimens.MinTouchTarget.dp)
             .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
@@ -960,13 +995,13 @@ private fun NavRow(title: String, detail: String, dot: Color? = null, icon: Imag
     ) {
         when {
             dot != null -> Box(Modifier.size(10.dp).background(dot, duetShape(2)))
-            icon != null -> Icon(icon, null, tint = DuetColors.TextDim, modifier = Modifier.size(20.dp))
+            icon != null -> Icon(icon, null, tint = if (danger) dangerColor else DuetColors.TextDim, modifier = Modifier.size(20.dp))
         }
         Column(Modifier.weight(1f)) {
-            Text(title, style = DuetType.RowTitle)
+            Text(title, style = DuetType.RowTitle, color = titleColor)
             if (detail.isNotEmpty()) Text(detail, style = DuetType.RowSub, color = DuetColors.TextDim)
         }
-        Icon(DuetIcons.ChevronRight, null, tint = DuetColors.TextDim, modifier = Modifier.size(20.dp))
+        Icon(DuetIcons.ChevronRight, null, tint = if (danger) dangerColor else DuetColors.TextDim, modifier = Modifier.size(20.dp))
     }
 }
 

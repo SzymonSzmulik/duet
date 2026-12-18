@@ -14,9 +14,13 @@ import app.duet.music.FakePlayer
 import app.duet.music.FakeSource
 import app.duet.music.extension.SourceRegistry
 import app.duet.music.settings.AppSettings
+import app.duet.music.sources.radio.RadioProvider
 import app.duet.music.track
 import app.duet.music.ui.components.Tab
 import com.russhwolf.settings.MapSettings
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -74,7 +78,7 @@ class ScreenshotTest {
         ),
     )
     private val sp = FakeSource(
-        spId, shortName = "Spotify", color = 0xFF1ED760, signedInAccount = true, accountName = "szymon.k",
+        spId, shortName = "Spotify", color = 0xFF1ED760, signedInAccount = true, accountName = "Szymon Szmulik",
         results = listOf(
             track(spId, "1", "Solstice", "Night Signal", album = "Low Light", durationMs = 208_000),
             track(spId, "2", "Late Night Drive", "Night Signal", album = "Low Light", durationMs = 231_000),
@@ -101,8 +105,32 @@ class ScreenshotTest {
             val store = MapSettings()
             val downloads = FakeDownloads()
             val cache = FakeCache()
-            val graph = DuetGraph(SourceRegistry(listOf(yt, sp)), listOf(FakePlayer(initialPositionMs = 68_000)), scope, AppSettings(store), "0.2.0",
-                downloads = downloads, cache = cache,
+            // Local answers for radio, lyrics and shared styles, so screenshots show content instead of loading.
+            val countries = """[{"iso_3166_1":"PL","name":"Poland","stationcount":420},{"iso_3166_1":"US","name":"United States","stationcount":900}]"""
+            val stations = """[
+                {"stationuuid":"r1","name":"Radio Nowy Świat","url_resolved":"https://example.test/1","hls":0,"codec":"MP3","country":"Poland","tags":"news,talk","bitrate":128},
+                {"stationuuid":"r2","name":"Chillhop Radio","url_resolved":"https://example.test/2","hls":0,"codec":"MP3","country":"Poland","tags":"chillout,hiphop","bitrate":128},
+                {"stationuuid":"r3","name":"Classic FM","url_resolved":"https://example.test/3","hls":0,"codec":"AAC","country":"United Kingdom","tags":"classical","bitrate":256},
+                {"stationuuid":"r4","name":"Jazz24","url_resolved":"https://example.test/4","hls":0,"codec":"MP3","country":"United States","tags":"jazz","bitrate":128}
+            ]"""
+            val lyrics = """{"trackName":"Teeth","artistName":"Marlowe Finch","duration":222,"syncedLyrics":"[00:00.00] Teeth\n[00:12.00] Slow bloom in the hollow\n[00:24.00] Copper rain on the window\n[00:38.00] Midnight static in my head\n[00:52.00] Paper lanterns in the road\n[01:06.00] Every streetlight knows your name\n[01:20.00] Hollow teeth and golden hour\n[01:34.00] We were young enough to stay"}"""
+            val themes = """{"ok":true,"themes":[
+                {"id":"t1","name":"Midnight Paper","author":"sam","code":"paper|4283215696|Seek=Dots","likes":18,"description":"Flat dark paper with dots","tags":["dark","minimal"]},
+                {"id":"t2","name":"Warm Mono","author":"alex","code":"mono|4292352237|","likes":9,"description":"Black and white, tight corners","tags":["minimal","clean"]},
+                {"id":"t3","name":"Soft Studio","author":"kim","code":"studio|4288736639|","likes":4,"description":"Glow and Instrument Sans","tags":["dark","bold"]}
+            ]}"""
+            val http = HttpClient(MockEngine { req ->
+                val host = req.url.host
+                val path = req.url.encodedPath
+                respond(when {
+                    host.endsWith("radio-browser.info") -> if (path.contains("countries")) countries else stations
+                    host == "lrclib.net" -> lyrics
+                    host == "script.google.com" -> themes
+                    else -> """{"ok":true}"""
+                })
+            })
+            val graph = DuetGraph(SourceRegistry(listOf(yt, sp, RadioProvider(http))), listOf(FakePlayer(initialPositionMs = 68_000)), scope, AppSettings(store), "0.2.0",
+                http = http, downloads = downloads, cache = cache,
                 likes = app.duet.music.library.LikedSongs(store),
                 history = app.duet.music.player.PlayHistory(store),
                 playlists = app.duet.music.library.Playlists(store),

@@ -140,6 +140,8 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
         var showProfile by remember { mutableStateOf(false) }
         val player by graph.player.state.collectAsState()
         val mini = player.toMiniPlayerUi(graph.sources)
+        var lastMini by remember { mutableStateOf(mini) }
+        if (mini != null) lastMini = mini
         // Leave room under scrolling content for the mini player and tab bar.
         // The design leaves 176 dp under every list: the mini player, the floating tab bar and air below both.
         val bottomSpace = if (desktop) PaddingValues(bottom = 24.dp) else PaddingValues(bottom = DuetDimens.BottomSpace.dp)
@@ -170,6 +172,32 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
         // Like chooser: tapping the heart asks where to save it; an already liked song unlikes straight away.
         var likeTrack by remember { mutableStateOf<Track?>(null) }
         val like: (Track) -> Unit = remember(graph) { { t -> if (graph.likes.isLiked(t)) graph.unlike(t) else likeTrack = t } }
+        // The phone's mini player and tab bar: under pages in the base layout, and kept on top of playlist pages.
+        val bottomControls: @Composable (Modifier) -> Unit = { mod ->
+            Column(mod.fillMaxWidth()) {
+                val bottom = app.duet.music.ui.theme.groundBottom()
+                Box(
+                    Modifier.fillMaxWidth().height(24.dp)
+                        .background(Brush.verticalGradient(listOf(bottom.copy(alpha = 0f), bottom))),
+                )
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = mini != null,
+                    enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(),
+                    exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut(),
+                ) {
+                    lastMini?.let { m ->
+                        val flush = app.duet.music.ui.theme.LocalStyle.current.miniSize == app.duet.music.ui.theme.MiniSize.Slim
+                        Box(Modifier.fillMaxWidth().background(bottom).padding(start = if (flush) 0.dp else 12.dp, end = if (flush) 0.dp else 12.dp, bottom = if (flush) 0.dp else 10.dp)) {
+                            MiniPlayer(m, onTogglePlay = graph.player::togglePlayPause, onOpen = { pages += Page.NowPlaying }, onPrevious = graph.player::previous, onNext = graph.player::next,
+                                liked = player.track?.takeUnless { Capability.LiveRadio in (graph.sources[it.sourceId]?.manifest?.capabilities ?: emptySet()) }
+                                    ?.let { t -> graph.likes.list.collectAsState().value.any { it.key == t.key } },
+                                onToggleLike = { player.track?.let(like) })
+                        }
+                    }
+                }
+                TabBar(tab, onSelect = { tab = it }, modifier = Modifier.background(bottom).navigationBarsPadding())
+            }
+        }
 
         // Short loading screen on launch, then the interactive tutorial for new users (and after a version bump).
         var loading by remember { mutableStateOf(intro) }
@@ -318,8 +346,15 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
                               t.key, t.title, t.artworkUrl, subtitle = "Song · " + t.artist, sourceIds = listOf(t.sourceId),
                           ) { graph.player.playAll(recent, i) }
                       }
-                      val shortcuts = (duetShortcuts + listOfNotNull(likedShortcut, artistShortcut, albumShortcut, servicePlaylistShortcut) + recentShortcuts)
-                          .distinctBy { it.key }.take(6)
+                      val shortcuts = (listOfNotNull(likedShortcut, artistShortcut, albumShortcut, servicePlaylistShortcut) + duetShortcuts + recentShortcuts)
+                          .distinctBy { it.key }.take(4)
+                      val mixes = duetPlaylists.reversed().take(8).map { p ->
+                          app.duet.music.ui.home.HomeShortcut(
+                              "mix:" + p.id, p.name, p.tracks.firstOrNull()?.artworkUrl,
+                              subtitle = "Playlist · " + songCount(p.tracks.size),
+                              sourceIds = app.duet.music.ui.components.SourceMarks.of(p.tracks),
+                          ) { pages += Page.PlaylistPage(p.id) }
+                      }
                       HomeScreen(
                           ui = HomeUi(
                               greetingFor(currentHour()), recent, saved, shelves,
@@ -332,6 +367,7 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
                               showRecent = HomeSection.Recent.id !in hidden,
                               radioSeeds = radioSeeds,
                               mixCounts = mixCounts,
+                              mixes = mixes,
                               showRadio = HomeSection.Radio.id !in hidden,
                               userName = graph.sources.music.firstNotNullOfOrNull { p ->
                                   p.account?.status?.collectAsState()?.value?.takeIf { it.startsWith("Signed in as ") }?.removePrefix("Signed in as ")
@@ -339,6 +375,7 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
                               shortcuts = shortcuts,
                               // The design keeps this card at the top of Home whether or not something is loaded.
                               resume = player.track ?: recent.firstOrNull(),
+                              resumePositionMs = if (player.track != null) player.positionMs else 0L,
                           ),
                           onSeeAll = { tab = Tab.Library },
                           onStartRadio = { seed -> scope.launch { graph.player.playAll(graph.home.radioFor(seed), 0) } },
@@ -411,35 +448,7 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
               }
 
               // Under a page, the mini player and tabs are covered, so a screen reader must not read them either.
-              if (!desktop) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().then(if (pages.isNotEmpty()) Modifier.clearAndSetSemantics {} else Modifier)) {
-                  // The ground's own bottom colour (a deep or pale shade of the song's), not one fixed colour.
-                  val bottom = app.duet.music.ui.theme.groundBottom()
-                  // Fade content out behind the floating controls (design: bottom gradient).
-                  Box(
-                      Modifier.fillMaxWidth().height(24.dp)
-                          .background(Brush.verticalGradient(listOf(bottom.copy(alpha = 0f), bottom))),
-                  )
-                  // The mini player slides up when music starts and down when the queue ends.
-                  var lastMini by remember { mutableStateOf(mini) }
-                  if (mini != null) lastMini = mini
-                  androidx.compose.animation.AnimatedVisibility(
-                      visible = mini != null,
-                      enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(),
-                      exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut(),
-                  ) {
-                      lastMini?.let { m ->
-                          // A slim bar sits flush with the edges; cards float with a margin.
-                          val flush = app.duet.music.ui.theme.LocalStyle.current.miniSize == app.duet.music.ui.theme.MiniSize.Slim
-                          Box(Modifier.fillMaxWidth().background(bottom).padding(start = if (flush) 0.dp else 12.dp, end = if (flush) 0.dp else 12.dp, bottom = if (flush) 0.dp else 10.dp)) {
-                              MiniPlayer(m, onTogglePlay = graph.player::togglePlayPause, onOpen = { pages += Page.NowPlaying }, onPrevious = graph.player::previous, onNext = graph.player::next,
-                                  liked = player.track?.takeUnless { Capability.LiveRadio in (graph.sources[it.sourceId]?.manifest?.capabilities ?: emptySet()) }
-                                      ?.let { t -> graph.likes.list.collectAsState().value.any { it.key == t.key } },
-                                  onToggleLike = { player.track?.let(like) })
-                          }
-                      }
-                  }
-                  TabBar(tab, onSelect = { tab = it }, modifier = Modifier.background(bottom).navigationBarsPadding())
-              }
+              if (!desktop) bottomControls(Modifier.align(Alignment.BottomCenter).then(if (pages.isNotEmpty()) Modifier.clearAndSetSemantics {} else Modifier))
             }
 
               pages.forEach { page ->
@@ -599,6 +608,13 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
                       is Page.Source -> graph.sources[page.id]?.let { SourceScreen(it, graph.settings, onBack = close) }
                   } } }
               }
+          }
+          // Playlist and collection pages keep the mini player and tabs visible above them on the phone.
+          if (!desktop) {
+              val topPage = pages.lastOrNull { it !in closingPages }
+              val keepBar = topPage is Page.PlaylistPage || topPage == Page.Liked || topPage is Page.CollectionPage ||
+                  topPage is Page.LocalPage || topPage == Page.History
+              if (keepBar) bottomControls(Modifier.align(Alignment.BottomCenter))
           }
           if (desktop) {
               app.duet.music.ui.desktop.DesktopSidebar(

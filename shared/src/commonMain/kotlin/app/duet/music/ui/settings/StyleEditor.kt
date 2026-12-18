@@ -137,14 +137,18 @@ fun StyleEditor(settings: AppSettings, editing: CustomLook?, onClose: () -> Unit
     fun copy(text: String, what: String) { clipboard.setText(AnnotatedString(text)); status = "$what copied." }
 
     Column(Modifier.fillMaxSize().duetGround().statusBarsPadding().navigationBarsPadding()) {
-        Row(Modifier.padding(start = 4.dp, top = 8.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) { Icon(DuetIcons.Back, contentDescription = "Close without saving", tint = DuetColors.Text) }
-            Text(DuetType.titled(if (editId == null) "Style" else "Edit style"), style = DuetType.ScreenTitle.copy(fontSize = 22.sp), modifier = Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth().padding(start = 14.dp, top = 6.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            app.duet.music.ui.components.RoundIconButton(DuetIcons.Back, "Close without saving", onClick = onClose)
+            Spacer(Modifier.weight(1f))
             Box(
                 Modifier.clip(duetShape(8)).border(1.dp, DuetColors.Line, duetShape(8))
-                    .selectable(false, role = Role.Button, onClick = { resetToDefault() }).padding(horizontal = 9.dp, vertical = 7.dp),
-            ) { Text("Reset to Default", style = DuetType.RowSub.copy(fontSize = 11.sp), color = DuetColors.Text) }
+                    .selectable(false, role = Role.Button, onClick = { resetToDefault() }).padding(horizontal = 10.dp, vertical = 8.dp),
+            ) { Text("Reset", style = DuetType.RowSub.copy(fontSize = 12.sp, color = DuetColors.Text)) }
         }
+        Text(
+            DuetType.titled(if (editId == null) "Style" else "Edit style"), style = DuetType.ScreenTitle,
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 4.dp),
+        )
         // On a computer the preview and the settings sit side by side, each scrolling on its own.
         val wide = app.duet.music.ui.desktop.LocalDesktop.current
         val options: @Composable () -> Unit = {
@@ -168,7 +172,8 @@ fun StyleEditor(settings: AppSettings, editing: CustomLook?, onClose: () -> Unit
                 }
                 if (status.isNotEmpty()) Text(status, style = DuetType.RowSub, color = DuetColors.Accent)
             }
-            EditorSection("Guided tips") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Guided tips", style = DuetType.RowTitle.copy(fontSize = 15.sp))
                 val tips = listOf(
                     "Style editor" to "This is the style editor. It controls the whole look — every change previews live on the phone and flashes where it went. Tap Next to see each section.",
                     "Your styles" to "Pick one of your saved styles as the base, type a name, then Save as new style keeps your current style and saves a copy.",
@@ -180,12 +185,19 @@ fun StyleEditor(settings: AppSettings, editing: CustomLook?, onClose: () -> Unit
                     "Save & share" to "Save keeps this style and switches to it. Reset to Default brings back the stock look. CSS copies the style, writes an AI prompt or pastes a whole look back in.",
                 )
                 val t = tips[tip.coerceIn(0, tips.lastIndex)]
-                Text("${tip + 1} / ${tips.size}", fontSize = 10.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold, color = DuetColors.TextDim)
-                Text(t.first, style = DuetType.RowTitle)
-                Text(t.second, style = DuetType.RowSub, color = DuetColors.TextDim)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (tip > 0) Chip("Back", false) { tip-- }
-                    Chip(if (tip >= tips.lastIndex) "Restart" else "Next", false) { tip = if (tip >= tips.lastIndex) 0 else tip + 1 }
+                Column(
+                    Modifier.fillMaxWidth().clip(duetShape(12)).background(DuetColors.Surface).padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(t.first, style = DuetType.RowTitle.copy(fontSize = 13.sp), modifier = Modifier.weight(1f))
+                        Text("${tip + 1}/${tips.size}", fontSize = 10.sp, letterSpacing = 0.5.sp, fontWeight = FontWeight.Bold, color = DuetColors.TextDim)
+                    }
+                    Text(t.second, style = DuetType.RowSub.copy(fontSize = 11.sp, lineHeight = 15.sp), color = DuetColors.TextDim, maxLines = 3)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (tip > 0) Chip("Back", false) { tip-- }
+                        Chip(if (tip >= tips.lastIndex) "Restart" else "Next", false) { tip = if (tip >= tips.lastIndex) 0 else tip + 1 }
+                    }
                 }
             }
             (if (wide) Sections + DesktopSections else Sections).forEach { (title, knobs) ->
@@ -206,7 +218,7 @@ fun StyleEditor(settings: AppSettings, editing: CustomLook?, onClose: () -> Unit
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Box(Modifier.size(30.dp).clip(duetShape(6)).background(Color(argb))
-                                        .then(if (argb == accent) Modifier.border(2.dp, DuetColors.Text, duetShape(6)) else Modifier))
+                                        .border(if (argb == accent) 2.dp else 1.dp, if (argb == accent) DuetColors.Text else DuetColors.TextDim.copy(alpha = 0.4f), duetShape(6)))
                                 }
                             }
                         }

@@ -117,17 +117,21 @@ fun TrackMosaic(tracks: List<app.duet.music.domain.Track>, size: Int, modifier: 
         cover.size == 1 -> Artwork(cover[0].artworkUrl, seed = cover[0].key, size = size, radius = 17, modifier = modifier)
         else -> {
             val cell = (size - 2) / 2
+            // Always 2x2: two songs repeat, three songs reuse the first in the last cell.
+            val tiles = when (cover.size) {
+                2 -> cover + cover
+                3 -> cover + cover.take(1)
+                else -> cover
+            }
             Column(
                 modifier.size(size.dp).clip(shape).background(DuetColors.Ground),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                cover.chunked(2).forEach { row ->
+                tiles.chunked(2).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         row.forEach { t -> Artwork(t.artworkUrl, seed = t.key, size = cell, radius = 0) }
-                        if (row.size == 1) Spacer(Modifier.size(cell.dp))
                     }
                 }
-                if (cover.size <= 2) Spacer(Modifier.size(cell.dp))
             }
         }
     }

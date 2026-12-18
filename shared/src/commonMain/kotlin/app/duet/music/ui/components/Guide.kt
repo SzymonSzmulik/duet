@@ -80,22 +80,20 @@ fun PageScaffold(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(Modifier.fillMaxSize().duetGround().statusBarsPadding().navigationBarsPadding()) {
-        Row(Modifier.padding(start = 4.dp, top = 8.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack, modifier = Modifier.size(DuetDimens.MinTouchTarget.dp + 4.dp)) {
-                Icon(DuetIcons.Back, contentDescription = backLabel, tint = DuetColors.Text)
-            }
-            Column {
-                if (kicker != null) Text(
-                    kicker, fontSize = 10.sp, letterSpacing = 1.sp, fontWeight = FontWeight.SemiBold,
-                    color = DuetColors.TextDim, modifier = Modifier.padding(bottom = 1.dp),
-                )
-                Text(DuetType.titled(title), style = DuetType.ScreenTitle.copy(fontSize = 24.sp), modifier = Modifier.semantics { heading() })
-            }
+        Row(Modifier.fillMaxWidth().padding(start = 14.dp, top = 6.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            RoundIconButton(DuetIcons.Back, backLabel, onClick = onBack)
+        }
+        Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp)) {
+            if (kicker != null) Text(
+                kicker, fontSize = 10.sp, letterSpacing = 1.sp, fontWeight = FontWeight.SemiBold,
+                color = DuetColors.TextDim, modifier = Modifier.padding(bottom = 2.dp),
+            )
+            Text(DuetType.titled(title), style = DuetType.ScreenTitle, modifier = Modifier.semantics { heading() })
         }
         if (subtitle != null) {
             Text(
                 subtitle, style = DuetType.RowSub, color = DuetColors.TextDim,
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 8.dp),
             )
         }
         val body = Modifier.fillMaxWidth().weight(1f)

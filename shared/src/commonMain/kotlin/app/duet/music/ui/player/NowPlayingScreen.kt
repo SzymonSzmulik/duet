@@ -54,6 +54,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.duet.music.extension.SourceRegistry
@@ -162,7 +163,7 @@ internal fun StudioPlayer(
                     // A plain kicker in capitals, as the design has it; the service shows as a dot beside the artist (D79).
                     Text(
                         if (live) "LIVE RADIO" else "NOW PLAYING", fontSize = 10.5.sp, letterSpacing = 1.05.sp,
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = Soft,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = Color.White.copy(alpha = 0.55f),
                         maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     )
                     // Stream quality in small letters under the source (radio says LIVE on the seek bar instead).
@@ -202,7 +203,7 @@ internal fun StudioPlayer(
                 }
             }
         }
-        val rest: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
+        val rest: @Composable androidx.compose.foundation.layout.ColumnScope.(Dp, Dp, Dp, @Composable (Dp) -> Unit) -> Unit = { gapTitle, gapSeek, gapControls, gap ->
             Column(Modifier.fillMaxWidth(), horizontalAlignment = if (style.titleCentred) Alignment.CenterHorizontally else Alignment.Start) {
                 val align = if (style.titleCentred) androidx.compose.ui.text.style.TextAlign.Center else androidx.compose.ui.text.style.TextAlign.Start
                 Text(DuetType.titled(track.title), style = DuetType.Display(23), color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = align)
@@ -212,6 +213,7 @@ internal fun StudioPlayer(
                     if (showSourceLine) SourceDot(track, size = 8, modifier = Modifier.padding(start = 6.dp, top = 3.dp))
                 }
             }
+            gap(gapTitle)
             Column {
                 SeekBar(state, controls.seekTo, badge = if (live) "LIVE" else null)
                 if (state.status == PlaybackStatus.Error) Text(
@@ -219,6 +221,7 @@ internal fun StudioPlayer(
                     style = DuetType.RowSub, color = Color(0xFFFFB4A8), modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
                 )
             }
+            gap(gapSeek)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Toggle(DuetIcons.Shuffle, "Shuffle", on = state.shuffle, onClick = controls.toggleShuffle)
                 SkipButton(DuetIcons.Previous, "Previous", enabled = true, onClick = controls.previous)
@@ -230,6 +233,7 @@ internal fun StudioPlayer(
                     onClick = controls.cycleRepeat,
                 )
             }
+            gap(gapControls)
             when (style.playerBelow) {
                 // Chip pills: Like, Up next, Lyrics (plus Save when available, and Sleep only while a timer runs).
                 app.duet.music.ui.theme.PlayerBelow.Icons -> Row(
@@ -263,17 +267,29 @@ internal fun StudioPlayer(
                 // On an ultrawide screen the cover and controls stay together in the middle instead of drifting to opposite ends.
                 Row(Modifier.weight(1f).widthIn(max = 1500.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(48.dp), verticalAlignment = Alignment.CenterVertically) {
                     cover(Modifier.weight(1.3f).fillMaxHeight())
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy((style.playerGap + 12).dp, Alignment.CenterVertically)) { rest() }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy((style.playerGap + 12).dp, Alignment.CenterVertically)) {
+                        val g = style.playerGap.dp
+                        rest(g, g, g) {}
+                    }
                 }
             }
-        } else Column(
-            Modifier.align(Alignment.TopCenter).fillMaxHeight().fillMaxWidth()
-                .statusBarsPadding().navigationBarsPadding().padding(horizontal = style.playerMargin.dp).padding(bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(style.playerGap.dp),
-        ) {
-            header()
-            cover(Modifier.weight(1f).fillMaxWidth())
-            rest()
+        } else {
+            val paper = style.id == "paper"
+            val coverGap = if (paper) 16.dp else style.playerGap.dp
+            val titleGap = if (paper) 16.dp else style.playerGap.dp
+            val seekGap = if (paper) 12.dp else style.playerGap.dp
+            val controlsGap = if (paper) 6.dp else style.playerGap.dp
+            Column(
+                Modifier.align(Alignment.TopCenter).fillMaxHeight().fillMaxWidth()
+                    .statusBarsPadding().navigationBarsPadding().padding(horizontal = style.playerMargin.dp).padding(bottom = 12.dp),
+                verticalArrangement = Arrangement.Top,
+            ) {
+                header()
+                Spacer(Modifier.height(style.playerGap.dp))
+                cover(Modifier.weight(1f).fillMaxWidth())
+                Spacer(Modifier.height(coverGap))
+                rest(titleGap, seekGap, controlsGap) { h -> Spacer(Modifier.height(h)) }
+            }
         }
     }
 }

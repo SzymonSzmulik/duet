@@ -96,7 +96,7 @@ private fun NowPlaying(track: Track?, s: PlayerState, onToggle: () -> Unit, onNe
             BigButton(DuetIcons.Clear, "Exit car mode", 64, Color.White.copy(alpha = 0.12f), Color.White, onExit)
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Artwork(track?.artworkUrl, diagonal(0xFF2A2A2E, 0xFF151517), size = 120, radius = 12)
+            Artwork(track?.artworkUrl, seed = track?.key ?: "car-empty", size = 120, radius = 12)
             Column(Modifier.weight(1f)) {
                 Text(track?.title ?: "Nothing playing", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 32.sp)
                 Text(track?.artist ?: "Pick something on the right", fontSize = 20.sp, color = Color.White.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -154,7 +154,7 @@ private fun Songs(list: CarList, playingKey: String?, modifier: Modifier, onBack
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    Artwork(t.artworkUrl, diagonal(0xFF2A2A2E, 0xFF151517), size = 60, radius = 8)
+                    Artwork(t.artworkUrl, seed = t.key, size = 60, radius = 8)
                     Column(Modifier.weight(1f)) {
                         Text(t.title, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(t.artist, fontSize = 16.sp, color = Color.White.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -257,7 +257,6 @@ fun CollectionScreen(
                                     Text(t.artist, style = DuetType.RowSub, color = DuetColors.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f, fill = false))
                                     app.duet.music.ui.components.SourceDot(listOf(t.sourceId), size = 7)
-                                    if (offline) Icon(DuetIcons.Check, contentDescription = "Saved on this phone", tint = DuetColors.TextDim, modifier = Modifier.size(13.dp))
                                 }
                             }
                             if (editing) {
@@ -272,7 +271,10 @@ fun CollectionScreen(
                                     Icon(DuetIcons.Clear, "Remove ${t.title} from playlist", tint = DuetColors.TextDim, modifier = Modifier.size(20.dp))
                                 }
                             } else {
-                                t.durationMs?.let { Text(formatTime(it), style = DuetType.RowSub, color = DuetColors.TextDim, maxLines = 1) }
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    t.durationMs?.let { Text(formatTime(it), style = DuetType.RowSub, color = DuetColors.TextDim, maxLines = 1) }
+                                    if (offline) Icon(DuetIcons.Check, contentDescription = "Saved on this phone", tint = DuetColors.TextDim, modifier = Modifier.size(13.dp))
+                                }
                                 // Downloads keep a direct remove button; Liked and other lists drop it from the row.
                                 if (onRemove != null && askBeforeRemove) IconButton(onClick = { removing = t }, modifier = Modifier.size(44.dp)) {
                                     Icon(DuetIcons.Clear, "Remove download", tint = DuetColors.TextDim, modifier = Modifier.size(20.dp))

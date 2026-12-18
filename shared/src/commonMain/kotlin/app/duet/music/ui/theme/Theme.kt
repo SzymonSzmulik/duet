@@ -185,9 +185,8 @@ data class DuetStyle(
             isLight = true, dark = this,
             accent = if (pale) 0xFF111113 else accent,
             onAccent = if (pale) Color.White else onAccent,
-            // A pale shade of this style's own ground, so a custom background still shows in light mode.
-            ground = androidx.compose.ui.graphics.lerp(Color(0xFFF7F6F4), ground, 0.06f), surface = Color(0xFFEDECEA), surfaceRaised = Color(0xFFFFFFFF), line = Color(0xFFE0DFDC),
-            text = Color(0xFF111113), textDim = Color(0xFF6E6E73), textDimOnTint = Color(0xFF55555A),
+            ground = Color(0xFFF5F4F1), surface = Color(0xFFECEAE5), surfaceRaised = Color(0xFFFFFFFF), line = Color(0xFFDDDAD3),
+            text = Color(0xFF111113), textDim = Color(0xFF5C5C63), textDimOnTint = Color(0xFF4E4E55),
             miniPlayerTint = if (miniColor == MiniColor.Song) Color(0xFFEDECEA) else Color(0xB8FFFFFF),
         )
     }

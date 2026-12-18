@@ -176,7 +176,6 @@ fun PlaylistScreen(
                             Text(t.artist, style = DuetType.RowSub, color = DuetColors.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false))
                             app.duet.music.ui.components.SourceDot(listOf(t.sourceId), size = 7)
-                            if (offline) Icon(DuetIcons.Check, contentDescription = "Saved on this phone", tint = DuetColors.TextDim, modifier = Modifier.size(13.dp))
                         }
                     }
                     if (editing) {
@@ -188,7 +187,10 @@ fun PlaylistScreen(
                         }
                         IconButton(onClick = { playlists.remove(id, t) }) { Icon(DuetIcons.Clear, "Remove ${t.title} from playlist", tint = DuetColors.TextDim, modifier = Modifier.size(20.dp)) }
                     } else {
-                        t.durationMs?.let { Text(formatTime(it), style = DuetType.RowSub, color = DuetColors.TextDim, maxLines = 1) }
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            t.durationMs?.let { Text(formatTime(it), style = DuetType.RowSub, color = DuetColors.TextDim, maxLines = 1) }
+                            if (offline) Icon(DuetIcons.Check, contentDescription = "Saved on this phone", tint = DuetColors.TextDim, modifier = Modifier.size(13.dp))
+                        }
                         val menu = app.duet.music.ui.components.LocalTrackMenu.current
                         IconButton(onClick = { menu(t) }, modifier = Modifier.size(44.dp)) {
                             Icon(DuetIcons.More, contentDescription = "More options for ${t.title}", tint = DuetColors.TextDim, modifier = Modifier.size(20.dp))
@@ -260,7 +262,7 @@ internal fun PlaylistHero(
                 color = DuetColors.TextDim, maxLines = 1,
             )
             Text(
-                DuetType.titled(title), style = DuetType.Display(26), maxLines = 3, overflow = TextOverflow.Ellipsis,
+                DuetType.titled(title), style = DuetType.Display(21), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 4.dp, bottom = 6.dp).semantics { heading() },
             )
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
