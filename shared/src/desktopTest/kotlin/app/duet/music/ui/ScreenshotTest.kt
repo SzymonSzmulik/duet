@@ -47,21 +47,48 @@ class ScreenshotTest {
     private val ytId = "app.duet.source.ytmusic"
     private val spId = "app.duet.source.spotify"
     // Two services, so the All / YT Music / Spotify filter and the split source dots all show up in a shot.
+    // Same artists, albums and playlists as the HTML mockup fixtures; durations 2:39 to 4:02.
     private val yt = FakeSource(
         ytId, shortName = "YT Music", color = 0xFFFF2D3F, signedInAccount = true,
         results = listOf(
-            track(ytId, "1", "Teeth", "Marlowe Finch"),
-            track(ytId, "2", "teeth · slowed", "Marlowe Finch"),
-            track(ytId, "3", "Paper Lanterns", "Koi & Co."),
-            track(ytId, "4", "Warm & Slow", "Koi & Co."),
+            track(ytId, "1", "Teeth", "Marlowe Finch", album = "Hollow Teeth", durationMs = 222_000),
+            track(ytId, "2", "teeth · slowed", "Marlowe Finch", album = "Hollow Teeth", durationMs = 242_000),
+            track(ytId, "3", "Paper Lanterns", "Koi & Co.", album = "Night Market", durationMs = 178_000),
+            track(ytId, "4", "Warm & Slow", "Koi & Co.", album = "Night Market", durationMs = 197_000),
+        ),
+        // Only in similar(): gives Home mixes 7 songs and playlist recommendations extra tracks.
+        similarOnly = listOf(
+            track(ytId, "5", "Night Bus", "Night Signal", album = "Low Light", durationMs = 185_000),
+            track(ytId, "6", "Harbour Lights", "Marlowe Finch", album = "Hollow Teeth", durationMs = 203_000),
+        ),
+        libraryItems = listOf(
+            app.duet.music.domain.Collection(ytId, "artist-1", app.duet.music.domain.SearchKind.Artists, "Marlowe Finch", "Artist"),
+            app.duet.music.domain.Collection(ytId, "artist-2", app.duet.music.domain.SearchKind.Artists, "Koi & Co.", "Artist"),
+            app.duet.music.domain.Collection(ytId, "album-1", app.duet.music.domain.SearchKind.Albums, "Night Market", "Koi & Co."),
+            app.duet.music.domain.Collection(ytId, "album-2", app.duet.music.domain.SearchKind.Albums, "Hollow Teeth", "Marlowe Finch"),
+            app.duet.music.domain.Collection(ytId, "playlist-1", app.duet.music.domain.SearchKind.Playlists, "Discovered Weekly", "30 songs"),
+            app.duet.music.domain.Collection(ytId, "playlist-2", app.duet.music.domain.SearchKind.Playlists, "Warm & Slow", "12 songs"),
+            app.duet.music.domain.Collection(ytId, "playlist-3", app.duet.music.domain.SearchKind.Playlists, "Focus Flow", "24 songs"),
         ),
     )
     private val sp = FakeSource(
         spId, shortName = "Spotify", color = 0xFF1ED760, signedInAccount = true,
         results = listOf(
-            track(spId, "1", "Solstice", "Night Signal"),
-            track(spId, "2", "Late Night Drive", "Night Signal"),
-            track(spId, "3", "Discovered Weekly", "Hale Verdant"),
+            track(spId, "1", "Solstice", "Night Signal", album = "Low Light", durationMs = 208_000),
+            track(spId, "2", "Late Night Drive", "Night Signal", album = "Low Light", durationMs = 231_000),
+            track(spId, "3", "Discovered Weekly", "Hale Verdant", durationMs = 192_000),
+        ),
+        // Recommended songs on a playlist ending in a Spotify track.
+        similarOnly = listOf(
+            track(spId, "4", "Streetlights", "Night Signal", album = "Low Light", durationMs = 201_000),
+            track(spId, "5", "Quiet Hours", "Hale Verdant", durationMs = 171_000),
+            track(spId, "6", "After Hours", "Koi & Co.", album = "Night Market", durationMs = 224_000),
+        ),
+        libraryItems = listOf(
+            app.duet.music.domain.Collection(spId, "artist-3", app.duet.music.domain.SearchKind.Artists, "Night Signal", "Artist"),
+            app.duet.music.domain.Collection(spId, "album-3", app.duet.music.domain.SearchKind.Albums, "Low Light", "Night Signal"),
+            app.duet.music.domain.Collection(spId, "playlist-4", app.duet.music.domain.SearchKind.Playlists, "Late Night Drive", "48 songs"),
+            app.duet.music.domain.Collection(spId, "playlist-5", app.duet.music.domain.SearchKind.Playlists, "Focus Flow", "24 songs"),
         ),
     )
 
@@ -70,7 +97,7 @@ class ScreenshotTest {
         val scope = CoroutineScope(Dispatchers.Unconfined)
         try {
             val store = MapSettings()
-            val graph = DuetGraph(SourceRegistry(listOf(yt, sp)), listOf(FakePlayer()), scope, AppSettings(store), "0.2.0",
+            val graph = DuetGraph(SourceRegistry(listOf(yt, sp)), listOf(FakePlayer(initialPositionMs = 68_000)), scope, AppSettings(store), "0.2.0",
                 likes = app.duet.music.library.LikedSongs(store),
                 history = app.duet.music.player.PlayHistory(store),
                 playlists = app.duet.music.library.Playlists(store),
@@ -111,6 +138,21 @@ class ScreenshotTest {
             // Songs from both services in one list, so rows, covers and the split source dot all show.
             val songs = kotlinx.coroutines.runBlocking { yt.search("") + sp.search("") }
             graph.player.playAll(songs, 0)
+            // 128 liked songs in total, so the Liked Songs shortcut reads "Playlist · 128 songs".
+            val likedArtists = listOf(
+                "Marlowe Finch" to "Hollow Teeth", "Koi & Co." to "Night Market",
+                "Night Signal" to "Low Light", "Hale Verdant" to null,
+            )
+            (1..(128 - songs.size)).forEach { i ->
+                val (artist, album) = likedArtists[(i - 1) % likedArtists.size]
+                val title = listOf("Slow Bloom", "Copper Rain", "Midnight Static", "Golden Hour")[(i - 1) % 4]
+                graph.likes.addDuet(
+                    track(
+                        if (i % 2 == 0) spId else ytId, "liked-$i", "$title ${(i - 1) / 4 + 1}", artist,
+                        album = album, durationMs = 159_000L + (i * 7_000L) % 84_000L, explicit = i % 9 == 0,
+                    ),
+                )
+            }
             songs.forEach { graph.likes.addDuet(it); graph.history.add(it) }
             val pl = graph.playlists.create("Late Night Drive").also { graph.playlists.addAll(it.id, songs) }
             graph.playlists.create("Warm & Slow").also { graph.playlists.addAll(it.id, songs.take(4)) }

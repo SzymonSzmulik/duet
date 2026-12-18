@@ -16,6 +16,8 @@ class FakeSource(
     override val shortName: String = id,
     override val color: Long = 0xFFFF6B6B,
     private val results: List<Track> = emptyList(),
+    /** Songs only returned as similar (recommendations), not in search results. */
+    private val similarOnly: List<Track> = emptyList(),
     private val failSearch: String? = null,
     private val failResolve: String? = null,
     capabilities: Set<app.duet.music.extension.Capability> = emptySet(),
@@ -46,8 +48,8 @@ class FakeSource(
     }
     override suspend fun search(query: String): List<Track> = failSearch?.let { throw IllegalStateException(it) } ?: results
     override suspend fun library(): List<Collection> = libraryItems
-    /** Songs like [track]: the fake's search results minus the seed, so tests and screenshots get recommendations. */
-    override suspend fun similar(track: Track): List<Track> = results.filter { it.key != track.key }
+    /** Songs like [track]: the fake's search results plus [similarOnly], minus the seed, so tests and screenshots get recommendations. */
+    override suspend fun similar(track: Track): List<Track> = (results + similarOnly).filter { it.key != track.key }
     override suspend fun resolve(track: Track): Playable {
         resolves++
         return failResolve?.let { throw IllegalStateException(it) } ?: Playable.Stream("https://${manifest.id}.test/${track.id}")
@@ -56,14 +58,17 @@ class FakeSource(
     var resolves = 0
 }
 
-class FakePlayer(private val accepts: (Playable) -> Boolean = { it is Playable.Stream }) : SourcePlayer {
+class FakePlayer(
+    private val initialPositionMs: Long = 0,
+    private val accepts: (Playable) -> Boolean = { it is Playable.Stream },
+) : SourcePlayer {
     override val state = MutableStateFlow(SourcePlayerState())
     val played = mutableListOf<Playable>()
     var stops = 0
     override fun canPlay(playable: Playable) = accepts(playable)
     override fun play(playable: Playable) {
         played += playable
-        state.value = SourcePlayerState(PlaybackStatus.Playing, positionMs = 0, durationMs = 200_000)
+        state.value = SourcePlayerState(PlaybackStatus.Playing, positionMs = initialPositionMs, durationMs = 200_000)
     }
     override fun pause() { state.value = state.value.copy(status = PlaybackStatus.Paused) }
     override fun resume() { state.value = state.value.copy(status = PlaybackStatus.Playing) }
@@ -77,5 +82,5 @@ class FakePlayer(private val accepts: (Playable) -> Boolean = { it is Playable.S
 
 fun track(
     source: String, id: String, title: String = "Song $id", artist: String = "Artist",
-    album: String? = null, artworkUrl: String? = null, durationMs: Long = 134_000,
-) = Track(sourceId = source, id = id, title = title, artist = artist, album = album, artworkUrl = artworkUrl, durationMs = durationMs)
+    album: String? = null, artworkUrl: String? = null, durationMs: Long = 134_000, explicit: Boolean = false,
+) = Track(sourceId = source, id = id, title = title, artist = artist, album = album, artworkUrl = artworkUrl, durationMs = durationMs, explicit = explicit)
