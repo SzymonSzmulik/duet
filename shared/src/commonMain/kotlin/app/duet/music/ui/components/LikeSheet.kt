@@ -4,10 +4,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -44,8 +46,14 @@ fun LikeSheet(
     onPick: (LikeWhere) -> Unit,
     onDismiss: () -> Unit,
     autoDownloadAppLikes: Boolean = true,
+    /** Draw the card in place (for the tutorial spotlight) instead of in a modal sheet that would cover the tour. */
+    inline: Boolean = false,
 ) {
-    ModalBottomSheet(
+    if (inline) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+            LikeCard(track, serviceName, signedIn, onPick, autoDownloadAppLikes)
+        }
+    } else ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = Color.Transparent,
@@ -54,45 +62,56 @@ fun LikeSheet(
         dragHandle = null,
         shape = RoundedCornerShape(0.dp),
     ) {
-        val shape = RoundedCornerShape(19.dp)
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 8.dp)
-                .navigationBarsPadding().padding(bottom = 12.dp)
-                .clip(shape).background(DuetColors.Surface)
-                .border(1.dp, DuetColors.Line.copy(alpha = 0.55f), shape)
-                .padding(bottom = 8.dp),
-        ) {
-            Text(
-                "Like “${track.title}”?",
-                style = DuetType.SectionTitle, maxLines = 2,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
-            )
-            Text(
-                "Choose where this song is saved. You can change it per song.",
-                style = DuetType.RowSub, color = DuetColors.TextDim,
-                modifier = Modifier.padding(horizontal = 24.dp).padding(bottom = 8.dp),
-            )
-            HorizontalDivider(color = DuetColors.Line)
-            if (serviceName != null) {
-                LikeOption(
-                    title = serviceName,
-                    detail = if (signedIn) "Save to your $serviceName liked songs" else "Sign in to $serviceName to save likes there",
-                    sourceIds = serviceSources(serviceName).ifEmpty { listOf(track.sourceId) },
-                ) { onPick(LikeWhere.Service) }
-            }
+        LikeCard(track, serviceName, signedIn, onPick, autoDownloadAppLikes)
+    }
+}
+
+@Composable
+private fun LikeCard(
+    track: Track,
+    serviceName: String?,
+    signedIn: Boolean,
+    onPick: (LikeWhere) -> Unit,
+    autoDownloadAppLikes: Boolean,
+) {
+    val shape = RoundedCornerShape(19.dp)
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 8.dp)
+            .navigationBarsPadding().padding(bottom = 12.dp)
+            .clip(shape).background(DuetColors.Surface)
+            .border(1.dp, DuetColors.Line.copy(alpha = 0.55f), shape)
+            .padding(bottom = 8.dp),
+    ) {
+        Text(
+            "Like “${track.title}”?",
+            style = DuetType.SectionTitle, maxLines = 2,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
+        )
+        Text(
+            "Choose where this song is saved. You can change it per song.",
+            style = DuetType.RowSub, color = DuetColors.TextDim,
+            modifier = Modifier.padding(horizontal = 24.dp).padding(bottom = 8.dp),
+        )
+        HorizontalDivider(color = DuetColors.Line)
+        if (serviceName != null) {
             LikeOption(
-                title = "Duet app only",
-                detail = if (autoDownloadAppLikes) "Saved inside Duet · downloads automatically" else "Saved inside Duet",
-            ) { onPick(LikeWhere.Duet) }
-            if (serviceName != null) {
-                LikeOption(
-                    title = "Both",
-                    detail = "$serviceName and Duet app",
-                    sourceIds = listOf("ytmusic", "spotify"),
-                ) { onPick(LikeWhere.Both) }
-            }
-            Spacer(Modifier.height(8.dp))
+                title = serviceName,
+                detail = if (signedIn) "Save to your $serviceName liked songs" else "Sign in to $serviceName to save likes there",
+                sourceIds = serviceSources(serviceName).ifEmpty { listOf(track.sourceId) },
+            ) { onPick(LikeWhere.Service) }
         }
+        LikeOption(
+            title = "Duet app only",
+            detail = if (autoDownloadAppLikes) "Saved inside Duet · downloads automatically" else "Saved inside Duet",
+        ) { onPick(LikeWhere.Duet) }
+        if (serviceName != null) {
+            LikeOption(
+                title = "Both",
+                detail = "$serviceName and Duet app",
+                sourceIds = listOf("ytmusic", "spotify"),
+            ) { onPick(LikeWhere.Both) }
+        }
+        Spacer(Modifier.height(8.dp))
     }
 }
 

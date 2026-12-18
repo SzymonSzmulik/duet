@@ -58,7 +58,7 @@ import app.duet.music.ui.theme.duetShape
 import app.duet.music.ui.theme.DuetType
 
 /** The screen behind each step of the interactive tour. */
-enum class TutorialTarget { Home, Search, Library, Player, Settings, ErrorCodes }
+enum class TutorialTarget { Home, Search, Library, Player, Like, Playlist, Settings, ErrorCodes, StyleEditor }
 
 /** The spotlight hole for a tour step, as fractions of the screen (0..1). */
 data class Spotlight(val x: Float, val y: Float, val w: Float, val h: Float)
@@ -90,7 +90,7 @@ fun tutorialSteps(hasTrack: Boolean): List<TutorialStep> = listOf(
     TutorialStep(
         "Playlist page",
         "Cover mosaic, Play, Shuffle, Download, sorting, source dots and the loaded track marked with the accent title + equaliser.",
-        TutorialTarget.Library, Spotlight(0.03f, 0.10f, 0.94f, 0.32f),
+        TutorialTarget.Playlist, Spotlight(0.03f, 0.07f, 0.94f, 0.31f),
     ),
     TutorialStep(
         "Now Playing",
@@ -100,7 +100,8 @@ fun tutorialSteps(hasTrack: Boolean): List<TutorialStep> = listOf(
     TutorialStep(
         "Liking a song",
         "Tap Like and choose Spotify, YouTube Music, Duet or both. Likes saved in Duet can download automatically.",
-        if (hasTrack) TutorialTarget.Player else TutorialTarget.Home, Spotlight(0.08f, 0.62f, 0.84f, 0.24f),
+        if (hasTrack) TutorialTarget.Like else TutorialTarget.Home,
+        if (hasTrack) Spotlight(0.03f, 0.64f, 0.94f, 0.35f) else null,
     ),
     TutorialStep(
         "Settings, data saver & quality",
@@ -115,7 +116,7 @@ fun tutorialSteps(hasTrack: Boolean): List<TutorialStep> = listOf(
     TutorialStep(
         "Make it yours",
         "Every control on the right changes the preview live and shows where it went. Your setup is saved on this device.",
-        TutorialTarget.Settings, Spotlight(0.05f, 0.14f, 0.90f, 0.32f),
+        TutorialTarget.StyleEditor, Spotlight(0.05f, 0.13f, 0.90f, 0.45f),
     ),
 )
 

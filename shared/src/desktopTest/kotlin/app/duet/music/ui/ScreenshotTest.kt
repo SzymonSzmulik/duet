@@ -273,6 +273,9 @@ class ScreenshotTest {
             // New users see the interactive tutorial; a bumped version shows it once more.
             graph.settings.replayTutorial()
             render("paper-tutorial") { App(graph, intro = false, initialPages = emptyList()) }
+            render("paper-tutorial-playlist") { App(graph, intro = false, initialTutorialStep = 3) }
+            render("paper-tutorial-like") { App(graph, intro = false, initialTutorialStep = 5) }
+            render("paper-tutorial-style") { App(graph, intro = false, initialTutorialStep = 8) }
             graph.settings.finishTutorial()
 
             // The desktop layout: sidebar and player bar around the same screens, in a 1180x760 window.

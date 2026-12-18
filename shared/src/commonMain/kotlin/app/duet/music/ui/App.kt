@@ -103,7 +103,7 @@ sealed interface Page {
  * The whole app. [desktop] swaps the phone's bottom tabs and mini player for a left sidebar and a player bar along the
  * bottom (computers); everything in between, the screens and pages, is the same.
  */
-fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> = emptyList(), desktop: Boolean = false, commands: app.duet.music.ui.desktop.AppCommands? = null, intro: Boolean = true) {
+fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> = emptyList(), desktop: Boolean = false, commands: app.duet.music.ui.desktop.AppCommands? = null, intro: Boolean = true, initialTutorialStep: Int = 0) {
     // v0.21: the owner's Look Studio look replaces Marquee (D63); move everyone on it once, with its white highlight.
     androidx.compose.runtime.remember { app.duet.music.ui.theme.styleById("paper").let { graph.settings.resetLookOnce(6, it.id, it.accent) } }
     val accent by graph.settings.accent.collectAsState()
@@ -204,20 +204,35 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
         LaunchedEffect(intro) { if (intro) { kotlinx.coroutines.delay(1300); loading = false } }
         val tutorialVersion by graph.settings.tutorialVersion.collectAsState()
         val showTutorial = !loading && tutorialVersion < app.duet.music.settings.AppSettings.TUTORIAL_VERSION
-        var tutorialStep by rememberSaveable { mutableStateOf(0) }
+        var tutorialStep by rememberSaveable { mutableStateOf(initialTutorialStep) }
         val tutorialSteps = remember(player.track != null) { app.duet.music.ui.components.tutorialSteps(player.track != null) }
-        LaunchedEffect(showTutorial) { if (showTutorial) tutorialStep = 0 }
-        LaunchedEffect(showTutorial, tutorialStep, tutorialSteps.size) {
-            if (!showTutorial) return@LaunchedEffect
+        var wasTutorial by remember { mutableStateOf(showTutorial) }
+        LaunchedEffect(showTutorial) {
+            if (showTutorial && !wasTutorial) tutorialStep = 0
+            wasTutorial = showTutorial
+        }
+        LaunchedEffect(showTutorial, tutorialStep, tutorialSteps) {
+            if (!showTutorial) { likeTrack = null; return@LaunchedEffect }
             val step = tutorialSteps.getOrNull(tutorialStep.coerceIn(0, (tutorialSteps.size - 1).coerceAtLeast(0))) ?: return@LaunchedEffect
             pages.clear()
+            likeTrack = null
             when (step.target) {
                 app.duet.music.ui.components.TutorialTarget.Home -> { tab = Tab.Home; searchActive = false }
                 app.duet.music.ui.components.TutorialTarget.Search -> { tab = Tab.Search; searchActive = false }
                 app.duet.music.ui.components.TutorialTarget.Library -> { tab = Tab.Library; searchActive = false }
                 app.duet.music.ui.components.TutorialTarget.Player -> { tab = Tab.Home; pages += Page.NowPlaying }
+                app.duet.music.ui.components.TutorialTarget.Like -> {
+                    tab = Tab.Home
+                    player.track?.let { pages += Page.NowPlaying; likeTrack = it }
+                }
+                app.duet.music.ui.components.TutorialTarget.Playlist -> {
+                    tab = Tab.Home
+                    val id = graph.playlists.list.value.firstOrNull()?.id
+                    pages += if (id != null) Page.PlaylistPage(id) else Page.Liked
+                }
                 app.duet.music.ui.components.TutorialTarget.Settings -> pages += Page.Settings
                 app.duet.music.ui.components.TutorialTarget.ErrorCodes -> pages += Page.ErrorCodes
+                app.duet.music.ui.components.TutorialTarget.StyleEditor -> pages += Page.StyleEditor(null)
             }
         }
 
@@ -670,6 +685,7 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
                 onPick = { where -> graph.like(t, where); likeTrack = null },
                 onDismiss = { likeTrack = null },
                 autoDownloadAppLikes = graph.settings.flag(Flag.AutoDownloadAppLikes).collectAsState().value,
+                inline = showTutorial,
             )
         }
         // The interactive tour, over the real screen each step opens.
