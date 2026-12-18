@@ -199,6 +199,13 @@ class PlaybackCoordinator(
         }
     }
 
+    /** The Retry button on a pop-out error: looks the stream up fresh and starts the current song again. */
+    fun retry() {
+        if (_state.value.current == null) return
+        retriedItem = -1
+        startCurrent()
+    }
+
     /** Both songs are plain streams of a downloadable source (the same player can overlap them). */
     private fun canCrossfade(from: Track, to: Track): Boolean {
         fun streams(t: Track) = sources[t.sourceId]?.manifest?.capabilities?.contains(app.duet.music.extension.Capability.Download) == true

@@ -193,12 +193,12 @@ fun PlaylistScreen(
                         IconButton(onClick = { playlists.move(id, i, i + 1) }, enabled = i < p.tracks.size - 1) {
                             Icon(DuetIcons.ChevronDown, "Move ${t.title} down", tint = DuetColors.Text, modifier = Modifier.size(20.dp))
                         }
-                        IconButton(onClick = { playlists.remove(id, t) }) { Icon(DuetIcons.Clear, "Remove ${t.title} from playlist", tint = DuetColors.TextDim, modifier = Modifier.size(18.dp)) }
+                        IconButton(onClick = { playlists.remove(id, t) }) { Icon(DuetIcons.Clear, "Remove ${t.title} from playlist", tint = DuetColors.TextDim, modifier = Modifier.size(20.dp)) }
                     } else {
                         t.durationMs?.let { Text(formatTime(it), style = DuetType.RowSub, color = DuetColors.TextDim, maxLines = 1) }
                         val menu = app.duet.music.ui.components.LocalTrackMenu.current
                         IconButton(onClick = { menu(t) }, modifier = Modifier.size(44.dp)) {
-                            Icon(DuetIcons.More, contentDescription = "More options for ${t.title}", tint = DuetColors.TextDim, modifier = Modifier.size(18.dp))
+                            Icon(DuetIcons.More, contentDescription = "More options for ${t.title}", tint = DuetColors.TextDim, modifier = Modifier.size(20.dp))
                         }
                     }
                 }
@@ -293,8 +293,8 @@ private fun PlaylistDownloadButton(tracks: List<Track>, downloads: app.duet.musi
 
 @Composable
 private fun Chip(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) =
-    Text(label, style = DuetType.Chip, color = DuetColors.Text, modifier = modifier.heightIn(min = 40.dp).clip(duetShape(8)).border(1.dp, DuetColors.Line, duetShape(8))
-        .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp))
+    Text(label, style = DuetType.Chip, color = DuetColors.Text, modifier = modifier.heightIn(min = 40.dp).clip(duetShape(8))
+        .background(DuetColors.Surface).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp))
 
 /** Search every service you can play from and add songs with one tap each; the sheet stays open. */
 @OptIn(ExperimentalMaterial3Api::class)

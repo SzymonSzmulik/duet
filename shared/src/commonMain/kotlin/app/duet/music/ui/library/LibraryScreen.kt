@@ -196,12 +196,11 @@ private fun LocalRow(icon: ImageVector, title: String, subtitle: String, onClick
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // One quiet tile for every entry: smoked glass and a hairline, the icon in text colour (no rainbow squares).
+        // One quiet tile for every entry: the surface colour, no outline, the icon in text colour.
         Box(
-            Modifier.size(56.dp).clip(duetShape(DuetDimens.RadiusCard)).background(Color.White.copy(alpha = 0.06f))
-                .border(1.dp, Color.White.copy(alpha = 0.1f), duetShape(DuetDimens.RadiusCard)),
+            Modifier.size(56.dp).clip(duetShape(DuetDimens.RadiusCard)).background(DuetColors.Surface),
             contentAlignment = Alignment.Center,
-        ) { Icon(icon, contentDescription = null, tint = DuetColors.Text, modifier = Modifier.size(24.dp)) }
+        ) { Icon(icon, contentDescription = null, tint = DuetColors.Text, modifier = Modifier.size(20.dp)) }
         Column(Modifier.weight(1f)) {
             Text(title, style = DuetType.RowTitle)
             Text(subtitle, style = DuetType.RowSub, color = DuetColors.TextDim)

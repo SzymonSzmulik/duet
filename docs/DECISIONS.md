@@ -605,3 +605,11 @@ One station per artist among the last songs played ("<Artist> Radio, Based on <s
 ### D80. The open tab is filled (2026-12-18)
 - `Tab` carries both an outline and a solid icon; the open tab takes the solid one plus the highlight colour, the rest stay dim outlines. Solid versions live beside the outlines in `ui/theme/DuetIcons.kt`.
 - Tabs became `selectable` rather than `clickable`, so a screen reader says which tab is open instead of it being read as a plain button.
+
+### D81. Phone UI pass 2: like chooser, pop-out errors, tutorial and style row (2026-12-18)
+- Tapping the heart opens `LikeSheet`: the song's own service (Spotify or YouTube Music), Duet app only, or Both. `DuetGraph.like`/`unlike` and `LikedSongs` keep service-only likes in a separate key set so the heart stays filled without joining Duet's own list; a failed service like stays in Duet and raises E-LIKE-01, a signed-out one E-AUTH-01. The notification like button keeps its direct toggle.
+- Errors pop out as slide-in banners at the top (`ErrorAlertHost`) with codes from `ErrorCodes`; player errors map to E-PLAY-01/02, E-AUTH-01, E-SPOT-01 or E-NET-01, download errors to E-DL-01..04 or E-NET-01, with Retry on player errors (`PlaybackCoordinator.retry`). Settings > About > Error codes lists all twelve.
+- Short animated `LoadingScreen` on launch (1.3 s, skipped by screenshots' `intro = false`). Tutorial replaced by an interactive walkthrough over the real screens, versioned by `ui.tutorialVersion` (currently 3) so the bump shows it once; Settings > About > Show the tutorial replays it.
+- Settings main page gains a Style row ("Default" for the stock look) with Edit opening the style editor; Appearance keeps style chips, Add, Edit, Rename and Delete.
+- Polish: Library placeholder tiles and playlist/collection chips lose their outlines (surface fill instead); row icons 20 dp; "Collection" kicker only on local library collection pages.
+- Skipped: custom Home boxes/upload and playlist migration UI.

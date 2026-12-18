@@ -74,6 +74,8 @@ fun PageScaffold(
     subtitle: String? = null,
     backLabel: String = "Back",
     scroll: Boolean = true,
+    /** A small label above the title, e.g. "Collection" for library collections. */
+    kicker: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(Modifier.fillMaxSize().duetGround().statusBarsPadding().navigationBarsPadding()) {
@@ -81,7 +83,13 @@ fun PageScaffold(
             IconButton(onClick = onBack, modifier = Modifier.size(DuetDimens.MinTouchTarget.dp + 4.dp)) {
                 Icon(DuetIcons.Back, contentDescription = backLabel, tint = DuetColors.Text)
             }
-            Text(DuetType.titled(title), style = DuetType.ScreenTitle.copy(fontSize = 24.sp), modifier = Modifier.semantics { heading() })
+            Column {
+                if (kicker != null) Text(
+                    kicker, fontSize = 10.sp, letterSpacing = 1.sp, fontWeight = FontWeight.SemiBold,
+                    color = DuetColors.TextDim, modifier = Modifier.padding(bottom = 1.dp),
+                )
+                Text(DuetType.titled(title), style = DuetType.ScreenTitle.copy(fontSize = 24.sp), modifier = Modifier.semantics { heading() })
+            }
         }
         if (subtitle != null) {
             Text(

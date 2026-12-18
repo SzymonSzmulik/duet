@@ -138,6 +138,7 @@ fun SettingsScreen(
     updates: AppUpdates? = null,
     releases: ReleaseControls? = null,
     onShowTutorial: () -> Unit = {},
+    onOpenErrorCodes: () -> Unit = {},
     onEditStyle: (String?) -> Unit = {},
     shop: app.duet.music.shop.ThemeShop? = null,
     onOpenShop: () -> Unit = {},
@@ -146,6 +147,10 @@ fun SettingsScreen(
         PageScaffold("Settings", onBack) {
             ProfileRow(sources) { onOpenGroup(SettingsGroup.Services) }
             Heading("Interface")
+            val currentStyle = app.duet.music.ui.theme.LocalStyle.current
+            val customLooks by settings.customLooks.collectAsState()
+            val editing = customLooks.firstOrNull { it.id == currentStyle.id }
+            StyleRow(styleDisplayName(currentStyle)) { onEditStyle(editing?.id) }
             MenuCard(SettingsGroup.Appearance, onOpenGroup)
             MenuCard(SettingsGroup.HomePage, onOpenGroup)
             Heading("Player and audio")
@@ -193,7 +198,7 @@ fun SettingsScreen(
             }
             SettingsGroup.Storage -> StorageGroup(settings, downloads, cache)
             SettingsGroup.Releases -> if (releases != null) ReleasesSection(releases)
-            SettingsGroup.About -> AboutGroup(appVersion, updates, onShowTutorial)
+            SettingsGroup.About -> AboutGroup(appVersion, updates, onShowTutorial, onOpenErrorCodes)
         }
     }
 }
@@ -217,23 +222,32 @@ private fun AppearanceGroup(settings: AppSettings, onEditStyle: (String?) -> Uni
                 ) { settings.chooseStyle(st.id, st.accent) }
             }
         }
-        // Under the list, on the right: make a new style (and change or remove your own).
+        // Under the list: switch dark/light, make a new style, and change, rename or remove your own.
+        val mine = custom.firstOrNull { it.id == style.id }
+        var sharing by remember { mutableStateOf(false) }
+        var renaming by remember { mutableStateOf(false) }
+        if (renaming && mine != null) app.duet.music.ui.library.NameDialog(
+            "Rename style", mine.name,
+            onDone = { text -> settings.saveCustomLook(mine.copy(name = app.duet.music.settings.CustomLook.cleanName(text))); renaming = false },
+            onDismiss = { renaming = false },
+        )
+        if (sharing && shop != null && mine != null) ShareStyleDialog(shop, mine, onDismiss = { sharing = false })
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Hold a style to switch between dark and light.", style = DuetType.RowSub, color = DuetColors.TextDim,
                 modifier = Modifier.weight(1f).padding(start = 8.dp))
-            val mine = custom.firstOrNull { it.id == style.id }
-            var sharing by remember { mutableStateOf(false) }
-            if (mine != null) {
-                // Share: a username the first time, a description and tags, then it's up in Shared styles.
-                if (shop != null) androidx.compose.material3.TextButton(onClick = { sharing = true }) { Text("Share", color = DuetColors.Text) }
-                if (sharing && shop != null) ShareStyleDialog(shop, mine, onDismiss = { sharing = false })
-                androidx.compose.material3.TextButton(onClick = { onEditStyle(mine.id) }) { Text("Edit", color = DuetColors.Text) }
-                androidx.compose.material3.TextButton(onClick = { settings.deleteCustomLook(mine.id) }) { Text("Delete", color = DuetColors.TextDim) }
-            }
             androidx.compose.material3.TextButton(onClick = { onEditStyle(null) }) {
-                Icon(DuetIcons.Add, contentDescription = null, tint = DuetColors.Text, modifier = Modifier.size(18.dp))
+                Icon(DuetIcons.Add, contentDescription = null, tint = DuetColors.Text, modifier = Modifier.size(20.dp))
                 Text(" Add", color = DuetColors.Text)
             }
+        }
+        if (mine != null) Row(
+            Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (shop != null) androidx.compose.material3.TextButton(onClick = { sharing = true }) { Text("Share", color = DuetColors.Text) }
+            androidx.compose.material3.TextButton(onClick = { onEditStyle(mine.id) }) { Text("Edit", color = DuetColors.Text) }
+            androidx.compose.material3.TextButton(onClick = { renaming = true }) { Text("Rename", color = DuetColors.Text) }
+            androidx.compose.material3.TextButton(onClick = { settings.deleteCustomLook(mine.id) }) { Text("Delete", color = DuetColors.TextDim) }
         }
         if (shop != null) {
             val note by shop.message.collectAsState()
@@ -272,7 +286,7 @@ private fun AppearanceGroup(settings: AppSettings, onEditStyle: (String?) -> Uni
                 Text(named + " · colours tabs, chosen words, the seek bar and the play button", style = DuetType.RowSub, color = DuetColors.TextDim)
             }
             Box(Modifier.size(24.dp).clip(CircleShape).background(Color(accent)).border(1.dp, DuetColors.Line, CircleShape))
-            Icon(DuetIcons.ChevronRight, null, tint = DuetColors.TextDim, modifier = Modifier.size(18.dp))
+            Icon(DuetIcons.ChevronRight, null, tint = DuetColors.TextDim, modifier = Modifier.size(20.dp))
         }
         if (picking) HighlightPicker(accent, onPick = { settings.setAccent(it); picking = false }, onDismiss = { picking = false })
     }
@@ -444,12 +458,13 @@ private fun StorageGroup(settings: AppSettings, downloads: Downloads?, cache: ap
 }
 
 @Composable
-private fun AboutGroup(appVersion: String, updates: AppUpdates?, onShowTutorial: () -> Unit) {
+private fun AboutGroup(appVersion: String, updates: AppUpdates?, onShowTutorial: () -> Unit, onOpenErrorCodes: () -> Unit) {
     var showNotices by remember { mutableStateOf(false) }
     Column {
         Spacer(Modifier.height(8.dp))
         InfoRow("Version", appVersion)
-        NavRow(title = "Show the tutorial", detail = "The quick tour of Duet from the first launch", icon = DuetIcons.Info, onClick = onShowTutorial)
+        NavRow(title = "Show the tutorial", detail = "Replay the interactive walkthrough", icon = DuetIcons.Info, onClick = onShowTutorial)
+        NavRow(title = "Error codes", detail = "What each pop-out error code means", icon = DuetIcons.Info, onClick = onOpenErrorCodes)
         if (updates != null) {
             val update by updates.state.collectAsState()
             NavRow(
@@ -496,7 +511,7 @@ private fun ServiceRow(p: SourceProvider, onClick: () -> Unit) {
             Text(p.manifest.name, style = DuetType.RowTitle)
             Text(accountStatusOf(p), style = DuetType.RowSub, color = DuetColors.TextDim, maxLines = 1)
         }
-        Icon(DuetIcons.ChevronRight, null, tint = DuetColors.TextDim, modifier = Modifier.size(18.dp))
+        Icon(DuetIcons.ChevronRight, null, tint = DuetColors.TextDim, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -515,7 +530,7 @@ private fun ProfileRow(sources: SourceRegistry, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Box(Modifier.size(44.dp).clip(CircleShape).background(DuetColors.Surface), contentAlignment = Alignment.Center) {
-            Icon(DuetIcons.Person, null, tint = DuetColors.TextDim, modifier = Modifier.size(22.dp))
+            Icon(DuetIcons.Person, null, tint = DuetColors.TextDim, modifier = Modifier.size(20.dp))
         }
         Column(Modifier.weight(1f)) {
             Text("Your accounts", style = DuetType.RowTitle)
@@ -524,7 +539,7 @@ private fun ProfileRow(sources: SourceRegistry, onClick: () -> Unit) {
                 style = DuetType.RowSub, color = DuetColors.TextDim, maxLines = 1,
             )
         }
-        Icon(DuetIcons.ChevronRight, null, tint = DuetColors.TextDim, modifier = Modifier.size(18.dp))
+        Icon(DuetIcons.ChevronRight, null, tint = DuetColors.TextDim, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -771,13 +786,58 @@ private fun NavRow(title: String, detail: String, dot: Color? = null, icon: Imag
     ) {
         when {
             dot != null -> Box(Modifier.size(10.dp).background(dot, duetShape(2)))
-            icon != null -> Icon(icon, null, tint = DuetColors.TextDim, modifier = Modifier.size(22.dp))
+            icon != null -> Icon(icon, null, tint = DuetColors.TextDim, modifier = Modifier.size(20.dp))
         }
         Column(Modifier.weight(1f)) {
             Text(title, style = DuetType.RowTitle)
             if (detail.isNotEmpty()) Text(detail, style = DuetType.RowSub, color = DuetColors.TextDim)
         }
-        Icon(DuetIcons.ChevronRight, null, tint = DuetColors.TextDim, modifier = Modifier.size(18.dp))
+        Icon(DuetIcons.ChevronRight, null, tint = DuetColors.TextDim, modifier = Modifier.size(20.dp))
+    }
+}
+
+/** The style's name as Settings shows it: the stock look is "Default", others use their own name. */
+@Composable
+internal fun styleDisplayName(style: app.duet.music.ui.theme.DuetStyle): String =
+    if (style.id == AppSettings.DEFAULT_STYLE) "Default" else style.lookName
+
+/** "Style" row: the current style's name under the title and "Edit" on the right; opens the style editor. */
+@Composable
+private fun StyleRow(name: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = DuetDimens.MinTouchTarget.dp)
+            .clickable(role = Role.Button, onClickLabel = "Edit style, now $name", onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Icon(DuetIcons.Appearance, null, tint = DuetColors.TextDim, modifier = Modifier.size(20.dp))
+        Column(Modifier.weight(1f)) {
+            Text("Style", style = DuetType.RowTitle)
+            Text(name, style = DuetType.RowSub, color = DuetColors.TextDim)
+        }
+        Text("Edit", style = DuetType.RowSub, color = DuetColors.TextDim)
+        Icon(DuetIcons.ChevronRight, null, tint = DuetColors.TextDim, modifier = Modifier.size(20.dp))
+    }
+}
+
+/** Settings > About > Error codes: every pop-out code with what it means, from E-DL-01 to E-NET-01. */
+@Composable
+fun ErrorCodesScreen(onBack: () -> Unit) {
+    PageScaffold("Error codes", onBack, subtitle = "Every pop-out error shows one of these codes. Quote it when reporting a bug.") {
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            app.duet.music.ui.components.ErrorCodes.all.forEach { e ->
+                Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(Modifier.clip(duetShape(6)).background(DuetColors.Surface).padding(horizontal = 8.dp, vertical = 5.dp)) {
+                        Text(e.code, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, color = DuetColors.Text, maxLines = 1)
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(e.title, style = DuetType.RowTitle)
+                        Text(e.detail, style = DuetType.RowSub, color = DuetColors.TextDim)
+                    }
+                }
+            }
+        }
     }
 }
 

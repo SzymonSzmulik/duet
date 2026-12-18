@@ -93,6 +93,22 @@ class AppSettings(private val store: Settings = Settings()) {
         store.putInt(KEY_LOOK_VERSION, version)
     }
 
+    private val _tutorialVersion = MutableStateFlow(store.getInt(KEY_TUTORIAL_VERSION, 0))
+    /** The interactive tutorial version this person finished; below [TUTORIAL_VERSION] it shows once more. */
+    val tutorialVersion: StateFlow<Int> = _tutorialVersion.asStateFlow()
+
+    fun finishTutorial() {
+        store.putInt(KEY_TUTORIAL_VERSION, TUTORIAL_VERSION)
+        _tutorialVersion.value = TUTORIAL_VERSION
+        setFlag(Flag.TutorialSeen, true)
+    }
+
+    fun replayTutorial() {
+        store.putInt(KEY_TUTORIAL_VERSION, 0)
+        _tutorialVersion.value = 0
+        setFlag(Flag.TutorialSeen, false)
+    }
+
     private val _guideHidden = MutableStateFlow(store.getBoolean(KEY_GUIDE_HIDDEN, false))
     /** The user hid the "Getting started" card on Home. */
     val guideHidden: StateFlow<Boolean> = _guideHidden.asStateFlow()
@@ -176,6 +192,9 @@ class AppSettings(private val store: Settings = Settings()) {
         const val DEFAULT_STYLE = "paper"
         private const val KEY_LOOK_VERSION = "app.lookVersion"
         private const val KEY_GUIDE_HIDDEN = "app.guideHidden"
+        private const val KEY_TUTORIAL_VERSION = "ui.tutorialVersion"
+        /** Bump to show the interactive tutorial once more to everyone. */
+        const val TUTORIAL_VERSION = 3
         private const val KEY_HIDDEN_SECTIONS = "home.hiddenSections"
         private const val KEY_CROSSFADE = "play.crossfadeSeconds"
     }

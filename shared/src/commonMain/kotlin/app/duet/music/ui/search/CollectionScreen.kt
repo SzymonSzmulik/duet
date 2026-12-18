@@ -138,7 +138,11 @@ fun CollectionScreen(
         SearchKind.Playlists -> "Playlist"
         SearchKind.Songs, SearchKind.Videos -> ""
     }
-    PageScaffold(title, onBack, subtitle = listOf(what, collection.subtitle.removePrefix("$what · "), source?.manifest?.name).filterNot { it.isNullOrBlank() }.joinToString(" · "), scroll = false) {
+    PageScaffold(
+        title, onBack,
+        subtitle = listOf(what, collection.subtitle.removePrefix("$what · "), source?.manifest?.name).filterNot { it.isNullOrBlank() }.joinToString(" · "),
+        scroll = false, kicker = if (collection.sourceId == "local") "Collection" else null,
+    ) {
         val list = tracks
         when {
             list == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = DuetColors.Accent) }
@@ -172,7 +176,7 @@ fun CollectionScreen(
                             PrimaryButton("Play all", onClick = { onPlay(list, 0) })
                             Text(
                                 "Shuffle", style = DuetType.Chip, color = DuetColors.Text,
-                                modifier = Modifier.clip(duetShape(8)).border(1.dp, DuetColors.Line, duetShape(8))
+                                modifier = Modifier.clip(duetShape(8)).background(DuetColors.Surface)
                                     .clickable(role = Role.Button) { onPlay(list.shuffled(), 0) }.padding(horizontal = 14.dp, vertical = 12.dp),
                             )
                             app.duet.music.ui.components.DownloadAllButton(list, downloads, sources)
@@ -212,11 +216,11 @@ fun CollectionScreen(
                                 Icon(DuetIcons.ChevronDown, "Move ${t.title} down", tint = DuetColors.Text, modifier = Modifier.size(20.dp))
                             }
                             IconButton(onClick = { change(PlaylistEdit.Remove(i, t)) { tracks = tracks?.filterIndexed { j, _ -> j != i } } }, enabled = !busy) {
-                                Icon(DuetIcons.Clear, "Remove ${t.title} from playlist", tint = DuetColors.TextDim, modifier = Modifier.size(18.dp))
+                                Icon(DuetIcons.Clear, "Remove ${t.title} from playlist", tint = DuetColors.TextDim, modifier = Modifier.size(20.dp))
                             }
                         } else t.durationMs?.let { Text(formatTime(it), style = DuetType.RowSub, color = DuetColors.TextDim) }
                         if (onRemove != null) IconButton(onClick = { if (askBeforeRemove) removing = t else onRemove(t) }) {
-                            Icon(DuetIcons.Clear, if (askBeforeRemove) "Remove download" else "Remove from playlist", tint = DuetColors.TextDim, modifier = Modifier.size(18.dp))
+                            Icon(DuetIcons.Clear, if (askBeforeRemove) "Remove download" else "Remove from playlist", tint = DuetColors.TextDim, modifier = Modifier.size(20.dp))
                         }
                     }
                 }
@@ -227,5 +231,5 @@ fun CollectionScreen(
 
 @Composable
 private fun EditChip(label: String, onClick: () -> Unit) =
-    Text(label, style = DuetType.Chip, color = DuetColors.Text, modifier = Modifier.clip(duetShape(8)).border(1.dp, DuetColors.Line, duetShape(8))
+    Text(label, style = DuetType.Chip, color = DuetColors.Text, modifier = Modifier.clip(duetShape(8)).background(DuetColors.Surface)
         .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp))

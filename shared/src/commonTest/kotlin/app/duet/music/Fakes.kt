@@ -20,18 +20,27 @@ class FakeSource(
     capabilities: Set<app.duet.music.extension.Capability> = emptySet(),
     /** A signed-out account: null for none, true when signing in is needed to play, false when optional. */
     signedOutNeeded: Boolean? = null,
+    /** A signed-in account (for likes and playlists); false leaves the source without an account unless [signedOutNeeded] is set. */
+    signedInAccount: Boolean = false,
+    private val failLike: Boolean = false,
 ) : SourceProvider {
-    override val account: app.duet.music.extension.SourceAccount? = signedOutNeeded?.let { needed ->
+    override val account: app.duet.music.extension.SourceAccount? = if (signedInAccount || signedOutNeeded != null) {
         object : app.duet.music.extension.SourceAccount {
-            override val status = kotlinx.coroutines.flow.MutableStateFlow("Not signed in")
-            override val signedIn = kotlinx.coroutines.flow.MutableStateFlow(false)
-            override val neededToPlay = needed
-            override fun signIn() {}
-            override fun signOut() {}
+            override val status = kotlinx.coroutines.flow.MutableStateFlow(if (signedInAccount) "Signed in as Test" else "Not signed in")
+            override val signedIn = kotlinx.coroutines.flow.MutableStateFlow(signedInAccount)
+            override val neededToPlay = signedOutNeeded ?: false
+            override fun signIn() { signedIn.value = true }
+            override fun signOut() { signedIn.value = false }
         }
-    }
+    } else null
     override val manifest = ExtensionManifest(id, shortName, "1", capabilities, ExtensionPermissions())
     override val accountStatus = "No account needed"
+    /** Every like sent to the service, in order: the track key and whether it was liked or unliked. */
+    val likedCalls = mutableListOf<Pair<String, Boolean>>()
+    override suspend fun setLiked(track: Track, liked: Boolean): Boolean {
+        likedCalls += track.key to liked
+        return !failLike && account?.signedIn?.value == true
+    }
     override suspend fun search(query: String): List<Track> = failSearch?.let { throw IllegalStateException(it) } ?: results
     override suspend fun resolve(track: Track): Playable {
         resolves++

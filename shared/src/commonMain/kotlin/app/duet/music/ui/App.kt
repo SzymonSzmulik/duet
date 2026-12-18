@@ -87,6 +87,7 @@ sealed interface Page {
     data object Settings : Page
     /** One group of settings, opened from the Settings menu. */
     data class SettingsGroup(val group: app.duet.music.ui.settings.SettingsGroup) : Page
+    data object ErrorCodes : Page
     data object Sound : Page
     data object Car : Page
     data class Source(val id: String) : Page
@@ -102,7 +103,7 @@ sealed interface Page {
  * The whole app. [desktop] swaps the phone's bottom tabs and mini player for a left sidebar and a player bar along the
  * bottom (computers); everything in between, the screens and pages, is the same.
  */
-fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> = emptyList(), desktop: Boolean = false, commands: app.duet.music.ui.desktop.AppCommands? = null) {
+fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> = emptyList(), desktop: Boolean = false, commands: app.duet.music.ui.desktop.AppCommands? = null, intro: Boolean = true) {
     // v0.21: the owner's Look Studio look replaces Marquee (D63); move everyone on it once, with its white highlight.
     androidx.compose.runtime.remember { app.duet.music.ui.theme.styleById("paper").let { graph.settings.resetLookOnce(6, it.id, it.accent) } }
     val accent by graph.settings.accent.collectAsState()
@@ -141,6 +142,55 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
         val mini = player.toMiniPlayerUi(graph.sources)
         // Leave room under scrolling content for the mini player and tab bar.
         val bottomSpace = if (desktop) PaddingValues(bottom = 24.dp) else PaddingValues(bottom = (DuetDimens.TabBarHeight + DuetDimens.MiniPlayerHeight + 24).dp)
+
+        // Pop-out alerts: player errors, download errors and like sync errors slide in at the top with a code.
+        val alerts = remember { mutableStateListOf<app.duet.music.ui.components.ErrorAlert>() }
+        var nextAlertId by remember { mutableStateOf(0L) }
+        val pushAlert: (app.duet.music.ui.components.DuetError, String?, (() -> Unit)?) -> Unit = { err, action, cb ->
+            if (alerts.none { it.error.code == err.code && it.error.detail == err.detail }) {
+                alerts.add(0, app.duet.music.ui.components.ErrorAlert(++nextAlertId, err, action, cb))
+                while (alerts.size > 3) alerts.removeAt(alerts.lastIndex)
+            }
+        }
+        LaunchedEffect(player.status, player.error, player.track?.key) {
+            if (player.status == PlaybackStatus.Error) {
+                pushAlert(app.duet.music.ui.components.ErrorCodes.player(player.error), "Retry") { graph.player.retry() }
+            }
+        }
+        val downloadError = graph.downloads?.lastError?.collectAsState()?.value
+        LaunchedEffect(downloadError) {
+            if (!downloadError.isNullOrBlank()) pushAlert(app.duet.music.ui.components.ErrorCodes.download(downloadError), null, null)
+        }
+        val likeError = graph.likeError.collectAsState().value
+        LaunchedEffect(likeError) {
+            likeError?.let { pushAlert(app.duet.music.ui.components.ErrorCodes.like(it), null, null); graph.clearLikeError() }
+        }
+
+        // Like chooser: tapping the heart asks where to save it; an already liked song unlikes straight away.
+        var likeTrack by remember { mutableStateOf<Track?>(null) }
+        val like: (Track) -> Unit = remember(graph) { { t -> if (graph.likes.isLiked(t)) graph.unlike(t) else likeTrack = t } }
+
+        // Short loading screen on launch, then the interactive tutorial for new users (and after a version bump).
+        var loading by remember { mutableStateOf(intro) }
+        LaunchedEffect(intro) { if (intro) { kotlinx.coroutines.delay(1300); loading = false } }
+        val tutorialVersion by graph.settings.tutorialVersion.collectAsState()
+        val showTutorial = !loading && tutorialVersion < app.duet.music.settings.AppSettings.TUTORIAL_VERSION
+        var tutorialStep by rememberSaveable { mutableStateOf(0) }
+        val tutorialSteps = remember(player.track != null) { app.duet.music.ui.components.tutorialSteps(player.track != null) }
+        LaunchedEffect(showTutorial) { if (showTutorial) tutorialStep = 0 }
+        LaunchedEffect(showTutorial, tutorialStep, tutorialSteps.size) {
+            if (!showTutorial) return@LaunchedEffect
+            val step = tutorialSteps.getOrNull(tutorialStep.coerceIn(0, (tutorialSteps.size - 1).coerceAtLeast(0))) ?: return@LaunchedEffect
+            pages.clear()
+            when (step.target) {
+                app.duet.music.ui.components.TutorialTarget.Home -> { tab = Tab.Home; searchActive = false }
+                app.duet.music.ui.components.TutorialTarget.Search -> { tab = Tab.Search; searchActive = false }
+                app.duet.music.ui.components.TutorialTarget.Library -> { tab = Tab.Library; searchActive = false }
+                app.duet.music.ui.components.TutorialTarget.Player -> { tab = Tab.Home; pages += Page.NowPlaying }
+                app.duet.music.ui.components.TutorialTarget.Settings -> pages += Page.Settings
+                app.duet.music.ui.components.TutorialTarget.ErrorCodes -> pages += Page.ErrorCodes
+            }
+        }
 
         // Pages on their way out (they animate, then leave `pages`), and how far each is shown (0..1).
         val closingPages = remember { mutableStateListOf<Page>() }
@@ -337,7 +387,7 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
                               MiniPlayer(m, onTogglePlay = graph.player::togglePlayPause, onOpen = { pages += Page.NowPlaying }, onPrevious = graph.player::previous, onNext = graph.player::next,
                                   liked = player.track?.takeUnless { Capability.LiveRadio in (graph.sources[it.sourceId]?.manifest?.capabilities ?: emptySet()) }
                                       ?.let { t -> graph.likes.list.collectAsState().value.any { it.key == t.key } },
-                                  onToggleLike = { player.track?.let(graph::toggleLike) })
+                                  onToggleLike = { player.track?.let(like) })
                           }
                       }
                   }
@@ -395,7 +445,7 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
                           save = saveButton(graph, player.track),
                           liked = player.track?.takeUnless { Capability.LiveRadio in (graph.sources[it.sourceId]?.manifest?.capabilities ?: emptySet()) }
                               ?.let { t -> graph.likes.list.collectAsState().value.any { it.key == t.key } },
-                          onToggleLike = { player.track?.let(graph::toggleLike) },
+                          onToggleLike = { player.track?.let(like) },
                           onOpenArtist = player.track?.takeUnless { Capability.LiveRadio in (graph.sources[it.sourceId]?.manifest?.capabilities ?: emptySet()) }
                               ?.let { t -> { openArtist(t) } },
                           sleepMinutes = graph.settings.sleepMinutes.collectAsState().value,
@@ -439,7 +489,7 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
                       Page.Liked -> CollectionScreen(
                           app.duet.music.domain.Collection("local", "liked", app.duet.music.domain.SearchKind.Playlists, "Liked songs", "Songs you liked with the heart"),
                           graph.sources, player.track?.key, onPlay = graph.player::playAll, onBack = close,
-                          preloaded = graph.likes.list.collectAsState().value, onRemove = graph::toggleLike, askBeforeRemove = false,
+                          preloaded = graph.likes.list.collectAsState().value, onRemove = graph::unlike, askBeforeRemove = false,
                           downloads = graph.downloads,
                       )
                       Page.History -> {
@@ -473,9 +523,11 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
                       is Page.StyleEditor -> app.duet.music.ui.settings.StyleEditor(
                           graph.settings, graph.settings.customLooks.value.firstOrNull { it.id == page.editId }, onClose = close,
                       )
+                      Page.ErrorCodes -> app.duet.music.ui.settings.ErrorCodesScreen(onBack = close)
                       Page.Settings, is Page.SettingsGroup -> SettingsScreen(
                           graph.settings, graph.sources, graph.appVersion,
                           onEditStyle = { pages += Page.StyleEditor(it) },
+                          onOpenErrorCodes = { pages += Page.ErrorCodes },
                           shop = graph.shop, onOpenShop = { pages += Page.ThemeShop },
                           group = (page as? Page.SettingsGroup)?.group,
                           onOpenGroup = { pages += Page.SettingsGroup(it) },
@@ -487,7 +539,7 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
                           onOpenCarMode = { pages += Page.Car },
                           updates = graph.updates,
                           releases = graph.releases,
-                          onShowTutorial = { pages.clear(); graph.settings.setFlag(Flag.TutorialSeen, false) },
+                          onShowTutorial = { pages.clear(); tab = Tab.Home; graph.settings.replayTutorial() },
                       )
                       is Page.Source -> graph.sources[page.id]?.let { SourceScreen(it, graph.settings, onBack = close) }
                   } } }
@@ -505,13 +557,18 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
                   player, app.duet.music.ui.player.PlayerControls.of(graph.player),
                   liked = player.track?.takeUnless { Capability.LiveRadio in (graph.sources[it.sourceId]?.manifest?.capabilities ?: emptySet()) }
                       ?.let { t -> graph.likes.list.collectAsState().value.any { it.key == t.key } },
-                  onToggleLike = { player.track?.let(graph::toggleLike) },
+                  onToggleLike = { player.track?.let(like) },
                   onOpenPlayer = { if (Page.NowPlaying !in pages) pages += Page.NowPlaying },
                   onOpenQueue = { showQueue = true },
                   onOpenLyrics = { if (Page.Lyrics !in pages) pages += Page.Lyrics },
                   modifier = Modifier.align(Alignment.BottomCenter),
               )
           }
+          // Pop-out errors slide in at the top; the launch screen fades out over everything.
+          app.duet.music.ui.components.ErrorAlertHost(alerts.toList(), onDismiss = { id -> alerts.removeAll { it.id == id } }, modifier = Modifier.align(Alignment.TopCenter))
+          androidx.compose.animation.AnimatedVisibility(
+              visible = loading, enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(450)),
+          ) { app.duet.music.ui.components.LoadingScreen() }
         }
         }
 
@@ -531,12 +588,31 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
                 onDismiss = { showProfile = false },
             )
         }
-        // First launch: the skippable tour, above everything else.
-        if (!graph.settings.flag(Flag.TutorialSeen).collectAsState().value) app.duet.music.ui.components.Tutorial(
-            onDone = { graph.settings.setFlag(Flag.TutorialSeen, true) },
-            onConnect = { showProfile = true },
-        ) else graph.updates?.let { UpdatePrompt(it) }
-        menuTrack.value?.let { t -> TrackMenu(graph, t, onDismiss = { menuTrack.value = null }, onOpenArtist = openArtist) }
+        menuTrack.value?.let { t -> TrackMenu(graph, t, onDismiss = { menuTrack.value = null }, onOpenArtist = openArtist, onLike = like) }
+        // Like chooser: where to keep the heart for this song.
+        likeTrack?.let { t ->
+            val source = graph.sources[t.sourceId]
+            app.duet.music.ui.components.LikeSheet(
+                track = t, serviceName = source?.manifest?.name,
+                signedIn = source?.account?.signedIn?.collectAsState()?.value == true,
+                onPick = { where -> graph.like(t, where); likeTrack = null },
+                onDismiss = { likeTrack = null },
+            )
+        }
+        // The interactive tour, over the real screen each step opens.
+        if (showTutorial) {
+            val safeStep = tutorialStep.coerceIn(0, (tutorialSteps.size - 1).coerceAtLeast(0))
+            app.duet.music.ui.components.TutorialOverlay(
+                steps = tutorialSteps, index = safeStep,
+                onBack = { if (tutorialStep > 0) tutorialStep-- },
+                onNext = {
+                    if (safeStep >= tutorialSteps.lastIndex) { graph.settings.finishTutorial(); pages.clear(); tab = Tab.Home }
+                    else tutorialStep++
+                },
+                onSkip = { graph.settings.finishTutorial(); pages.clear(); tab = Tab.Home },
+            )
+        }
+        if (!showTutorial) graph.updates?.let { UpdatePrompt(it) }
       }
     }
 }
@@ -544,7 +620,7 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
 /** The song menu: long press (or ⋯) on any song. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-private fun TrackMenu(graph: DuetGraph, t: Track, onDismiss: () -> Unit, onOpenArtist: (Track) -> Unit) {
+private fun TrackMenu(graph: DuetGraph, t: Track, onDismiss: () -> Unit, onOpenArtist: (Track) -> Unit, onLike: (Track) -> Unit = graph::toggleLike) {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val downloads = graph.downloads
     val saved = downloads?.saved?.collectAsState()?.value.orEmpty().any { it.key == t.key }
@@ -577,13 +653,13 @@ private fun TrackMenu(graph: DuetGraph, t: Track, onDismiss: () -> Unit, onOpenA
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(18.dp),
             ) {
-                androidx.compose.material3.Icon(icon, null, tint = DuetColors.Text, modifier = Modifier.size(22.dp))
+                androidx.compose.material3.Icon(icon, null, tint = DuetColors.Text, modifier = Modifier.size(20.dp))
                 Text(label, style = app.duet.music.ui.theme.DuetType.RowTitle)
             }
         }
         if (!live) {
             val liked = graph.likes.isLiked(t)
-            item(if (liked) DuetIcons.HeartFilled else DuetIcons.Heart, if (liked) "Remove from Liked songs" else "Like") { graph.toggleLike(t); onDismiss() }
+            item(if (liked) DuetIcons.HeartFilled else DuetIcons.Heart, if (liked) "Remove from Liked songs" else "Like") { onLike(t); onDismiss() }
         }
         item(DuetIcons.Next, "Play next") { graph.player.playNext(t); onDismiss() }
         if (!live) item(DuetIcons.Library, "Add to playlist") { picking = true }
