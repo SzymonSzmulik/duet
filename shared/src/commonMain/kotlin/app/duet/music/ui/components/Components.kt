@@ -1,5 +1,10 @@
 package app.duet.music.ui.components
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.collectAsState
@@ -36,7 +41,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -165,6 +174,9 @@ fun MiniPlayer(ui: MiniPlayerUi, onTogglePlay: () -> Unit, onOpen: () -> Unit, m
     // Its size comes from the style: a flat slim bar, a card, or a large card.
     val size = app.duet.music.ui.theme.LocalStyle.current.miniSize
     val (height, art) = when (size) { app.duet.music.ui.theme.MiniSize.Slim -> 56 to 40; app.duet.music.ui.theme.MiniSize.Card -> 54 to 40; app.duet.music.ui.theme.MiniSize.Large -> 84 to 64 }
+    val spin by rememberInfiniteTransition(label = "miniSpin").animateFloat(
+        0f, 360f, infiniteRepeatable(tween(16_000, easing = LinearEasing)), label = "miniSpinAngle",
+    )
     // calc(var(--radius) * .85) in the design: a card with corners just softer than the page's own.
     val shape = if (size == app.duet.music.ui.theme.MiniSize.Slim) duetShape(0) else duetShape(15)
     Box(
@@ -191,8 +203,8 @@ fun MiniPlayer(ui: MiniPlayerUi, onTogglePlay: () -> Unit, onOpen: () -> Unit, m
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             androidx.compose.animation.Crossfade(ui.artworkUrl, label = "miniArt") { url ->
-                // While a song plays the art rounds into a disc, as the design has it; paused it is a rounded square.
-                Artwork(url, seed = ui.trackKey, size = art, radius = if (ui.isPlaying) art / 2 else 7)
+                // A disc always; it turns while the song plays.
+                Artwork(url, seed = ui.trackKey, size = art, radius = art / 2, modifier = Modifier.graphicsLayer { rotationZ = if (ui.isPlaying) spin else 0f })
             }
             Column(Modifier.weight(1f)) {
                 Text(ui.title, style = DuetType.RowTitle.copy(fontSize = 12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -280,10 +292,44 @@ internal fun miniTint(art: String?): Color {
     return androidx.compose.ui.graphics.lerp(DuetColors.Ground, c, if (app.duet.music.ui.theme.LocalStyle.current.isLight) 0.3f else 0.55f)
 }
 
+/** Two arrows swapping sides: move a playlist from one service to another. */
+val MigrateGlyph: ImageVector = ImageVector.Builder(
+    name = "Move to another service", defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f,
+).apply {
+    listOf("M4 8h16M16 4l4 4-4 4M20 16H4M8 12l-4 4 4 4").forEach {
+        addPath(pathData = addPathNodes(it), stroke = SolidColor(Color.Black), strokeLineWidth = 2.2f,
+            strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round)
+    }
+}.build()
+
+/** Three horizontal bars, the Library tab's mark. */
+private val LibraryBars: ImageVector = ImageVector.Builder(
+    name = "Library", defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f,
+).apply {
+    listOf("M4 6h16M4 12h16M4 18h16").forEach {
+        addPath(pathData = addPathNodes(it), stroke = SolidColor(Color.Black), strokeLineWidth = 2.2f,
+            strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round)
+    }
+}.build()
+
+private val LibraryBarsFilled: ImageVector = ImageVector.Builder(
+    name = "Library", defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f,
+).apply {
+    addPath(pathData = addPathNodes("M4 5h16v2.4H4zM4 10.8h16v2.4H4zM4 16.6h16v2.4H4z"), fill = SolidColor(Color.Black))
+}.build()
+
+/** The small "E" beside a song's name when the song is explicit. */
+@Composable
+fun ExplicitBadge(modifier: Modifier = Modifier) {
+    Box(modifier.size(14.dp).clip(duetShape(2)).background(DuetColors.SurfaceRaised), contentAlignment = Alignment.Center) {
+        Text("E", style = DuetType.RowSub.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold), color = DuetColors.TextDim, maxLines = 1)
+    }
+}
+
 enum class Tab(val label: String, val icon: ImageVector, val iconFilled: ImageVector) {
     Home("Home", DuetIcons.Home, DuetIcons.HomeFilled),
     Search("Search", DuetIcons.Search, DuetIcons.SearchFilled),
-    Library("Library", DuetIcons.Library, DuetIcons.LibraryFilled),
+    Library("Library", LibraryBars, LibraryBarsFilled),
     Radio("Radio", DuetIcons.Radio, DuetIcons.RadioFilled),
 }
 

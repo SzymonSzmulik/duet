@@ -53,6 +53,8 @@ import app.duet.music.ui.components.trackClick
 import app.duet.music.ui.components.diagonal
 import app.duet.music.ui.components.SourceDot
 import app.duet.music.ui.components.placeholderArt
+import app.duet.music.ui.player.formatTime
+import app.duet.music.ui.songCount
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import app.duet.music.ui.settings.AvatarButton
@@ -77,6 +79,8 @@ data class HomeUi(
     val showRecent: Boolean = true,
     /** Song mixes at the bottom (Settings > Home > Mixes); internet radio lives in the Radio tab. */
     val radioSeeds: List<Track> = emptyList(),
+    /** Songs in each mix, by seed key; missing until loaded. */
+    val mixCounts: Map<String, Int> = emptyMap(),
     val showRadio: Boolean = true,
     /** The services Home can show, as (id, short name, colour); the switch only appears with two or more. */
     val services: List<Triple<String, String, Long>> = emptyList(),
@@ -169,7 +173,7 @@ fun HomeScreen(
 
         // Your mixes: endless mixes seeded by what you played, as plain cards like every other shelf.
         if (ui.showRadio && ui.radioSeeds.isNotEmpty()) Shelf("Your mixes", onSeeAll?.let { { it("Your mixes") } }) {
-            items(ui.radioSeeds, key = { "radio-" + it.key }) { seed -> MixCard(seed) { onStartRadio(seed) } }
+            items(ui.radioSeeds, key = { "radio-" + it.key }) { seed -> MixCard(seed, ui.mixCounts[seed.key]) { onStartRadio(seed) } }
         }
 
         // "Jump back in": two columns of small tiles, each naming what it is and whose it is.
@@ -240,14 +244,13 @@ private fun ResumeCard(t: Track, side: Dp, onPlay: () -> Unit) {
                 color = DuetColors.TextDim, maxLines = 1,
             )
             Text(t.title, style = DuetType.RowTitle.copy(fontSize = 15.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(t.artist, style = DuetType.RowSub.copy(fontSize = 12.sp), color = DuetColors.TextDim, maxLines = 1,
-                    overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                if (LocalShowSourceDots.current) {
-                    Spacer(Modifier.width(6.dp))
-                    SourceDot(listOf(t.sourceId))
-                }
-            }
+            Text(
+                listOfNotNull(
+                    t.artist.takeIf { it.isNotBlank() },
+                    t.durationMs?.takeIf { it > 0 }?.let { formatTime(it) + " left" },
+                ).joinToString(" · "),
+                style = DuetType.RowSub.copy(fontSize = 12.sp), color = DuetColors.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
         }
         Box(
             Modifier.size(DuetDimens.MinTouchTarget.dp).clip(duetShape(22)).background(DuetColors.Accent)
@@ -257,11 +260,18 @@ private fun ResumeCard(t: Track, side: Dp, onPlay: () -> Unit) {
     }
 }
 
+/** Section titles stay at least 18sp on desktop, where the 16sp phone size reads too small. */
+@Composable
+private fun sectionTitleStyle() = DuetType.SectionTitle.let {
+    if (app.duet.music.ui.desktop.LocalDesktop.current && it.fontSize.value < 18f) it.copy(fontSize = 18.sp) else it
+}
+
 /** A section's title, with "See all" on the right when there is a fuller list to open. */
 @Composable
 private fun SectionHeader(title: String, onSeeAll: (() -> Unit)?, modifier: Modifier = Modifier) {
+    val titleStyle = sectionTitleStyle()
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(DuetType.titled(title), style = DuetType.SectionTitle, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(DuetType.titled(title), style = titleStyle, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (onSeeAll != null) Text(
             "See all", style = DuetType.RowSub.copy(fontSize = 11.sp), color = DuetColors.TextDim, maxLines = 1,
             modifier = Modifier.clip(duetShape(8))
@@ -316,7 +326,7 @@ private fun JumpBackIn(items: List<HomeShortcut>, side: Dp, onSeeAll: (() -> Uni
 @Composable
 private fun QuickPicks(songs: List<Track>, onPlay: (Int) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(DuetType.titled("Quick picks"), style = DuetType.SectionTitle, modifier = Modifier.padding(horizontal = 20.dp))
+        Text(DuetType.titled("Quick picks"), style = sectionTitleStyle(), modifier = Modifier.padding(horizontal = 20.dp))
         // List styles: the first five as plain rows.
         if (app.duet.music.ui.theme.LocalStyle.current.home == app.duet.music.ui.theme.HomeLayout.List) {
             songs.take(5).forEachIndexed { i, t ->
@@ -372,10 +382,10 @@ private fun QuickPicks(songs: List<Track>, onPlay: (Int) -> Unit) {
  * reads as a row of mixes instead of a wall of posters.
  */
 @Composable
-private fun MixCard(seed: Track, onClick: () -> Unit) {
+private fun MixCard(seed: Track, songs: Int?, onClick: () -> Unit) {
     val artist = app.duet.music.lyrics.LyricsService.firstArtist(seed.artist).ifBlank { seed.title }
     Card(
-        seed.artworkUrl, "$artist Mix", "Endless mix", round = false, size = cardSize(), seed = "mix-" + seed.key,
+        seed.artworkUrl, "$artist Mix", songs?.let(::songCount) ?: "Mix", round = false, size = cardSize(), seed = "mix-" + seed.key,
         sourceIds = listOf(seed.sourceId), onClick = onClick,
     )
 }

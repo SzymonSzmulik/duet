@@ -40,8 +40,9 @@ import kotlinx.coroutines.launch
 import app.duet.music.ui.components.Artwork
 import app.duet.music.ui.components.ScreenHeader
 import app.duet.music.ui.components.ServiceSwitch
+import app.duet.music.ui.components.SourceDot
 import app.duet.music.ui.components.SourceLine
-import app.duet.music.ui.components.diagonal
+import app.duet.music.ui.components.SourceMarks
 import app.duet.music.ui.theme.DuetColors
 import app.duet.music.ui.theme.duetShape
 import app.duet.music.ui.theme.DuetDimens
@@ -136,10 +137,14 @@ fun LibraryScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Artwork(p.tracks.firstOrNull()?.artworkUrl, diagonal(0xFF2A2A2E, 0xFF151517), size = 56, radius = DuetDimens.RadiusTile)
+                Artwork(p.tracks.firstOrNull()?.artworkUrl, seed = p.id, size = 56, radius = DuetDimens.RadiusTile)
                 Column(Modifier.weight(1f)) {
                     Text(p.name, style = DuetType.RowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("Playlist · " + songs(p.tracks.size), style = DuetType.RowSub, color = DuetColors.TextDim)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Playlist · " + songs(p.tracks.size), style = DuetType.RowSub, color = DuetColors.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false))
+                        SourceDot(SourceMarks.of(p.tracks), size = 7)
+                    }
                 }
             }
         }
@@ -172,7 +177,7 @@ fun LibraryScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Artwork(c.artworkUrl, diagonal(0xFF2A2A2E, 0xFF151517), size = 56,
+                    Artwork(c.artworkUrl, seed = c.key, size = 56,
                         radius = if (c.kind == SearchKind.Artists) 28 else DuetDimens.RadiusTile)
                     Column(Modifier.weight(1f)) {
                         Text(c.title, style = DuetType.RowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)

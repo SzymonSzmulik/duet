@@ -145,7 +145,7 @@ fun StyleEditor(settings: AppSettings, editing: CustomLook?, onClose: () -> Unit
     Column(Modifier.fillMaxSize().duetGround().statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.padding(start = 4.dp, top = 8.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) { Icon(DuetIcons.Back, contentDescription = "Close without saving", tint = DuetColors.Text) }
-            Text(DuetType.titled(if (editId == null) "New style" else "Edit style"), style = DuetType.ScreenTitle.copy(fontSize = 22.sp), modifier = Modifier.weight(1f))
+            Text(DuetType.titled(if (editId == null) "Style" else "Edit style"), style = DuetType.ScreenTitle.copy(fontSize = 22.sp), modifier = Modifier.weight(1f))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier.clip(duetShape(8)).border(1.dp, DuetColors.Line, duetShape(8))
@@ -161,7 +161,8 @@ fun StyleEditor(settings: AppSettings, editing: CustomLook?, onClose: () -> Unit
             EditorSection("Start from") {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     app.duet.music.ui.theme.StyleTemplates.forEach { st ->
-                        Chip(st.lookName, editId == null && st.id == base && changes.isEmpty()) { base = st.id; changes = emptyMap(); accent = st.accent; editKey = "" }
+                        val label = if (st.id == AppSettings.DEFAULT_STYLE) "Default" else st.lookName
+                        Chip(label, editId == null && st.id == base && changes.isEmpty()) { base = st.id; changes = emptyMap(); accent = st.accent; editKey = "" }
                     }
                 }
                 if (savedLooks.isNotEmpty()) {
@@ -185,12 +186,14 @@ fun StyleEditor(settings: AppSettings, editing: CustomLook?, onClose: () -> Unit
             }
             EditorSection("Guided tips") {
                 val tips = listOf(
-                    "Style editor" to "This is the style editor. It controls the whole look — every change previews live on the phone. Tap Next to see each tip.",
-                    "Colour" to "Theme: System, Light or Dark. Highlight colour: 8 presets or any custom colour. It colours play buttons, the active tab, progress bars, the now-playing title and on toggles.",
-                    "Shape & size" to "Corners rounds every card, cover and button. Cover size scales the artwork in Now Playing. Text size scales every label in the app.",
-                    "Appearance" to "Background: flat, song glow, grain or dot grid. Glow strength controls the song-colour wash. Font changes the whole typeface. Cards: opaque, background, song colour or glass.",
-                    "Player & tabs" to "Player background: plain, song colour, blurred cover or opaque. Cover shape: rounded, circle or sharp. Play button, seek bar, tab bar shape, tab names and title alignment.",
-                    "Make new styles" to "Type a name above and tap “Save as new style” for a fresh copy. Switch between saved styles with the chips. Reset to Default brings back the stock look.",
+                    "Style editor" to "This is the style editor. It controls the whole look — every change previews live on the phone and flashes where it went. Tap Next to see each tip.",
+                    "Start from" to "Pick a template or one of your saved styles as the base, type a name, then Save. Save as new style keeps your current style and saves a copy.",
+                    "Colour" to "Theme: System, Light or Dark. Highlight colour: 8 presets or any hex code. It colours play buttons, the active tab, progress bars, the now-playing title and on toggles.",
+                    "Background & cards" to "Background: flat, song glow, grain or dot grid. Glow strength sets the song-colour wash. Font changes the whole typeface. Cards: opaque, background, song colour or glass.",
+                    "Shape & size" to "Corners rounds every card, cover and button. Spacing and shadow tune the gaps and depth. Text size scales every label in the app.",
+                    "Home" to "Header picks Greeting, Home, Greeting + your name or none. Home layout, card size and whether services show are here too.",
+                    "Player & tabs" to "Cover shape and position, play button size, seek bar, title alignment and side margins. Tab bar shape, names and layout are at the end.",
+                    "Save & share" to "Save keeps this style and switches to it. Reset to Default brings back the stock look. CSS copies the style, writes an AI prompt or pastes a whole look back in.",
                 )
                 val t = tips[tip.coerceIn(0, tips.lastIndex)]
                 Text("${tip + 1} / ${tips.size}", fontSize = 10.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold, color = DuetColors.TextDim)

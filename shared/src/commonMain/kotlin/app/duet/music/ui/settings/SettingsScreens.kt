@@ -4,7 +4,20 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import app.duet.music.update.AppUpdates
 import app.duet.music.update.ReleaseControls
 import app.duet.music.update.UpdateState
@@ -158,23 +171,11 @@ fun SettingsScreen(
                 )
                 ProfileRow(sources) { onOpenGroup(SettingsGroup.Services) }
                 Heading("Accounts")
-                val connected = sources.providers.filter { it.account?.signedIn?.collectAsState()?.value == true }
                 SettingsCard {
-                    sources.providers.forEach { p -> ServiceRow(p) { onOpenSource(p.manifest.id) } }
-                    if (connected.isNotEmpty()) {
-                        var confirm by remember { mutableStateOf(false) }
-                        NavRow(title = "Sign out of all accounts", detail = "Signs out of " + connected.joinToString(", ") { it.manifest.name }, icon = DuetIcons.Clear) { confirm = true }
-                        if (confirm) app.duet.music.ui.components.ConfirmDialog(
-                            "Sign out of all accounts?",
-                            "Duet will sign out of " + connected.joinToString(", ") { it.manifest.name } + ". Your downloads and playlists stay on this device.",
-                            "Sign out",
-                            onConfirm = { connected.forEach { it.account?.signOut() }; confirm = false },
-                            onDismiss = { confirm = false },
-                        )
-                    }
+                    orderedServices(sources).forEach { p -> ServiceRow(p) { onOpenSource(p.manifest.id) } }
                 }
                 Heading("Appearance")
-                AppearanceGroup(settings, onEditStyle, shop, onOpenShop)
+                AppearanceGroup(settings, onEditStyle)
                 Heading("Home page")
                 HomeGroup(settings, sources, shelves)
                 Heading("Playback")
@@ -187,21 +188,21 @@ fun SettingsScreen(
                     ReleasesSection(releases)
                 }
                 Heading("About")
-                AboutGroup(appVersion, updates, onShowTutorial, onOpenErrorCodes)
+                AboutGroup(appVersion, updates, sources, onShowTutorial, onOpenErrorCodes)
             }
         }
         return
     }
     PageScaffold(group.title, onBack) {
         when (group) {
-            SettingsGroup.Appearance -> AppearanceGroup(settings, onEditStyle, shop, onOpenShop)
+            SettingsGroup.Appearance -> AppearanceGroup(settings, onEditStyle)
             SettingsGroup.HomePage -> HomeGroup(settings, sources, shelves)
             SettingsGroup.Playback -> PlaybackGroup(settings)
             SettingsGroup.Services -> Column {
                 // One action for every account at once, behind a question, because it cannot be undone in a tap.
-                val connected = sources.providers.filter { it.account?.signedIn?.collectAsState()?.value == true }
+                val connected = connectedServices(sources)
                 SettingsCard {
-                    sources.providers.forEach { p ->
+                    orderedServices(sources).forEach { p ->
                         ServiceRow(p) { onOpenSource(p.manifest.id) }
                     }
                     if (connected.isNotEmpty()) {
@@ -219,7 +220,7 @@ fun SettingsScreen(
             }
             SettingsGroup.Storage -> StorageGroup(settings, downloads, cache)
             SettingsGroup.Releases -> if (releases != null) ReleasesSection(releases)
-            SettingsGroup.About -> AboutGroup(appVersion, updates, onShowTutorial, onOpenErrorCodes)
+            SettingsGroup.About -> AboutGroup(appVersion, updates, sources, onShowTutorial, onOpenErrorCodes)
         }
     }
 }
@@ -245,69 +246,19 @@ private fun PlaylistsGroup(onMovePlaylists: (() -> Unit)?) {
 }
 
 @Composable
-private fun AppearanceGroup(settings: AppSettings, onEditStyle: (String?) -> Unit, shop: app.duet.music.shop.ThemeShop?, onOpenShop: () -> Unit) {
+private fun AppearanceGroup(settings: AppSettings, onEditStyle: (String?) -> Unit) {
     val accent by settings.accent.collectAsState()
     val custom by settings.customLooks.collectAsState()
     val style = app.duet.music.ui.theme.LocalStyle.current
-    // The whole look; picking one also takes its own highlight colour.
     val mine = custom.firstOrNull { it.id == style.id }
-    var sharing by remember { mutableStateOf(false) }
-    var renaming by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf(false) }
     val named = app.duet.music.ui.theme.HighlightChoices.firstOrNull { it.first == accent }?.second ?: "Custom"
     val themes = listOf("System", "Light", "Dark")
     val theme = if (style.isLight) "Light" else "Dark"
     val systemLight = !androidx.compose.foundation.isSystemInDarkTheme()
     Column {
-        if (renaming && mine != null) app.duet.music.ui.library.NameDialog(
-            "Rename style", mine.name,
-            onDone = { text -> settings.saveCustomLook(mine.copy(name = app.duet.music.settings.CustomLook.cleanName(text))); renaming = false },
-            onDismiss = { renaming = false },
-        )
-        if (sharing && shop != null && mine != null) ShareStyleDialog(shop, mine, onDismiss = { sharing = false })
         SettingsCard {
-            Row(
-                Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(DuetIcons.Appearance, null, tint = DuetColors.TextDim, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(14.dp))
-                Text("Style", style = DuetType.RowTitle)
-            }
-            Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                (app.duet.music.ui.theme.DuetStyles + custom.map { app.duet.music.ui.theme.styleOf(it) }).forEach { st ->
-                    val chosen = st.id == style.id
-                    // The chosen style says Dark or Light; holding it switches.
-                    app.duet.music.ui.components.Chip(
-                        if (chosen) st.lookName + if (style.isLight) " · Light" else " · Dark" else st.lookName, chosen,
-                        onLongClickLabel = if (style.isLight) "Switch to dark" else "Switch to light",
-                        onLongClick = { if (!chosen) settings.chooseStyle(st.id, st.accent); settings.setLightMode(!style.isLight) },
-                    ) { settings.chooseStyle(st.id, st.accent) }
-                }
-            }
-            // Under the list: switch dark/light, make a new style, and change, rename or remove your own.
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Hold a style to switch between dark and light.", style = DuetType.RowSub, color = DuetColors.TextDim,
-                    modifier = Modifier.weight(1f).padding(start = 6.dp))
-                androidx.compose.material3.TextButton(onClick = { onEditStyle(null) }) {
-                    Icon(DuetIcons.Add, contentDescription = null, tint = DuetColors.Text, modifier = Modifier.size(20.dp))
-                    Text(" Add", color = DuetColors.Text)
-                }
-            }
-            if (mine != null) Row(
-                Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (shop != null) androidx.compose.material3.TextButton(onClick = { sharing = true }) { Text("Share", color = DuetColors.Text) }
-                androidx.compose.material3.TextButton(onClick = { onEditStyle(mine.id) }) { Text("Edit", color = DuetColors.Text) }
-                androidx.compose.material3.TextButton(onClick = { renaming = true }) { Text("Rename", color = DuetColors.Text) }
-                androidx.compose.material3.TextButton(onClick = { settings.deleteCustomLook(mine.id) }) { Text("Delete", color = DuetColors.TextDim) }
-            }
-            if (shop != null) {
-                val note by shop.message.collectAsState()
-                note?.let { Text(it, style = DuetType.RowSub, color = DuetColors.Accent, modifier = Modifier.padding(horizontal = 14.dp)) }
-                NavRow(title = "Shared styles", detail = "Try styles other people made", icon = DuetIcons.Library, onClick = onOpenShop)
-            }
+            StyleRow(styleDisplayName(style)) { onEditStyle(mine?.id) }
             // Dark or light, or whatever the device is set to.
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
@@ -403,8 +354,6 @@ private fun PlaybackGroup(settings: AppSettings, onOpenSound: (() -> Unit)? = nu
     val saver by settings.flag(Flag.DataSaver).collectAsState()
     val stopOnSwipe by settings.flag(Flag.StopWhenSwiped).collectAsState()
     val crossfade by settings.crossfadeSeconds.collectAsState()
-    val token by settings.listenBrainzToken.collectAsState()
-    var editingToken by remember { mutableStateOf(false) }
     val sleep by settings.sleepMinutes.collectAsState()
     val desktop = app.duet.music.ui.desktop.LocalDesktop.current
     Column {
@@ -424,12 +373,12 @@ private fun PlaybackGroup(settings: AppSettings, onOpenSound: (() -> Unit)? = nu
             ) { settings.setFlag(Flag.VideoPlayback, it) }
             SliderRow(
                 "Crossfade", "One song fades into the next", crossfade, 0..12,
-                text = if (crossfade == 0) "Off" else "$crossfade s", icon = DuetIcons.Queue,
+                text = "$crossfade s", icon = DuetIcons.Queue,
             ) { settings.setCrossfadeSeconds(it) }
             FlagRow(settings, Flag.Gapless)
             FlagRow(settings, Flag.NormalizeVolume)
-            FlagRow(settings, Flag.AutoplayWhenQueueEnds)
             FlagRow(settings, Flag.AllowExplicit)
+            FlagRow(settings, Flag.AutoplayWhenQueueEnds)
             FlagRow(settings, Flag.AutoDownloadAppLikes)
             if (!desktop) {
                 val stopIcon = flagIcon(Flag.StopWhenSwiped)
@@ -439,18 +388,10 @@ private fun PlaybackGroup(settings: AppSettings, onOpenSound: (() -> Unit)? = nu
                     settings.setFlag(Flag.KeepPlayingInBackground, !it)
                 }
             }
-            // Scrobbling: ListenBrainz takes the user's own token, so Duet needs no app key.
-            NavRow(
-                title = "ListenBrainz",
-                detail = if (token.isBlank()) "Off. Add your token from listenbrainz.org/settings to keep a record of what you play" else "On: songs you play are sent to ListenBrainz",
-                icon = DuetIcons.History,
-            ) { editingToken = true }
             if (onOpenSound != null) NavRow(title = "Sound", detail = "", icon = DuetIcons.Sound, onClick = onOpenSound)
             // Car mode is for a phone in a car; a computer has no use for it.
             if (!desktop && onOpenCarMode != null) NavRow(title = "Car mode", detail = "", icon = DuetIcons.Car, onClick = onOpenCarMode)
         }
-        if (editingToken) app.duet.music.ui.library.NameDialog("ListenBrainz token", token,
-            onDone = { settings.setListenBrainzToken(it); editingToken = false }, onDismiss = { editingToken = false })
         Section("Sleep timer")
         SettingsCard {
             Row(
@@ -553,8 +494,9 @@ private fun StorageGroup(settings: AppSettings, downloads: Downloads?, cache: ap
 }
 
 @Composable
-private fun AboutGroup(appVersion: String, updates: AppUpdates?, onShowTutorial: () -> Unit, onOpenErrorCodes: () -> Unit) {
+private fun AboutGroup(appVersion: String, updates: AppUpdates?, sources: SourceRegistry, onShowTutorial: () -> Unit, onOpenErrorCodes: () -> Unit) {
     var showNotices by remember { mutableStateOf(false) }
+    val connected = connectedServices(sources)
     Column {
         SettingsCard {
             InfoRow("Version", appVersion, icon = DuetIcons.Info)
@@ -588,6 +530,17 @@ private fun AboutGroup(appVersion: String, updates: AppUpdates?, onShowTutorial:
             if (showNotices) {
                 NOTICES.forEach { (name, license) -> InfoRow(name, license, icon = DuetIcons.Info) }
             }
+            if (connected.isNotEmpty()) {
+                var confirm by remember { mutableStateOf(false) }
+                NavRow(title = "Sign out of all accounts", detail = "Signs out of " + connected.joinToString(", ") { it.manifest.name }, icon = DuetIcons.Clear) { confirm = true }
+                if (confirm) app.duet.music.ui.components.ConfirmDialog(
+                    "Sign out of all accounts?",
+                    "Duet will sign out of " + connected.joinToString(", ") { it.manifest.name } + ". Your downloads and playlists stay on this device.",
+                    "Sign out",
+                    onConfirm = { connected.forEach { it.account?.signOut() }; confirm = false },
+                    onDismiss = { confirm = false },
+                )
+            }
         }
     }
 }
@@ -602,7 +555,7 @@ private fun ServiceRow(p: SourceProvider, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        app.duet.music.ui.components.ServiceMark(p.manifest.id)
+        ServiceLogo(p.manifest.id)
         Column(Modifier.weight(1f)) {
             Text(p.manifest.name, style = DuetType.RowTitle)
             Text(accountStatusOf(p), style = DuetType.RowSub, color = DuetColors.TextDim, maxLines = 1)
@@ -627,16 +580,63 @@ private fun ProfileRow(sources: SourceRegistry, onClick: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Box(Modifier.size(46.dp).clip(CircleShape).background(DuetColors.Accent), contentAlignment = Alignment.Center) {
-                Icon(DuetIcons.Person, null, tint = DuetColors.OnAccent, modifier = Modifier.size(22.dp))
+                Text("S", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = DuetColors.OnAccent)
             }
             Column(Modifier.weight(1f)) {
-                Text("Your accounts", style = DuetType.RowTitle)
+                Text("Szymon", style = DuetType.RowTitle)
                 Text(
                     if (connected == 1) "1 service connected" else "$connected services connected",
                     style = DuetType.RowSub, color = DuetColors.TextDim, maxLines = 1,
                 )
             }
-            Icon(DuetIcons.ChevronRight, null, tint = DuetColors.TextDim, modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
+/** Spotify first, YouTube Music next, then anything else. */
+private fun orderedServices(sources: SourceRegistry): List<SourceProvider> =
+    sources.providers.sortedBy { p ->
+        when {
+            p.manifest.id.endsWith("spotify") -> 0
+            p.manifest.id.endsWith("ytmusic") -> 1
+            else -> 2
+        }
+    }
+
+@Composable
+private fun connectedServices(sources: SourceRegistry): List<SourceProvider> =
+    orderedServices(sources).filter { it.account?.signedIn?.collectAsState()?.value == true }
+
+/** A closer Spotify / YouTube Music badge for the accounts card; other sources keep the shared mark. */
+@Composable
+private fun ServiceLogo(sourceId: String) {
+    val spotify = sourceId.endsWith("spotify")
+    val yt = sourceId.endsWith("ytmusic")
+    if (!spotify && !yt) {
+        app.duet.music.ui.components.ServiceMark(sourceId)
+        return
+    }
+    Canvas(Modifier.size(24.dp)) {
+        val d = size.minDimension
+        if (spotify) {
+            drawCircle(Color(0xFF1ED760), radius = d / 2f)
+            listOf(0.36f to 0.58f, 0.50f to 0.48f, 0.63f to 0.38f).forEachIndexed { i, (y, span) ->
+                val half = span / 2f
+                val path = Path().apply {
+                    moveTo(d * (0.5f - half), d * y)
+                    quadraticBezierTo(d * 0.5f, d * (y - 0.10f), d * (0.5f + half), d * y)
+                }
+                drawPath(path, Color.White, style = Stroke(width = d * (0.09f - i * 0.012f), cap = StrokeCap.Round))
+            }
+        } else {
+            drawCircle(Color(0xFFFF2D3F), radius = d / 2f)
+            val path = Path().apply {
+                moveTo(d * 0.40f, d * 0.30f)
+                lineTo(d * 0.72f, d * 0.50f)
+                lineTo(d * 0.40f, d * 0.70f)
+                close()
+            }
+            drawPath(path, Color.White)
         }
     }
 }
@@ -831,7 +831,7 @@ private fun ChoiceRow(settings: AppSettings, choice: app.duet.music.settings.Cho
     }
 }
 
-/** A setting measured in steps: the number in words on the right, a slider underneath. */
+/** A setting measured in steps: the number in words on the right, a compact slider underneath. */
 @Composable
 private fun SliderRow(title: String, detail: String, value: Int, range: IntRange, text: String, icon: ImageVector? = null, onChange: (Int) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
@@ -843,16 +843,37 @@ private fun SliderRow(title: String, detail: String, value: Int, range: IntRange
             }
             Text(text, style = DuetType.RowSub, color = DuetColors.Accent, maxLines = 1)
         }
-        androidx.compose.material3.Slider(
-            value = value.toFloat(),
-            onValueChange = { onChange(it.toInt()) },
-            valueRange = range.first.toFloat()..range.last.toFloat(),
-            steps = (range.last - range.first - 1).coerceAtLeast(0),
-            colors = androidx.compose.material3.SliderDefaults.colors(
-                thumbColor = DuetColors.Accent, activeTrackColor = DuetColors.Accent, inactiveTrackColor = DuetColors.Line,
-            ),
-            modifier = Modifier.fillMaxWidth().semantics { contentDescription = "$title, $text" },
-        )
+        Spacer(Modifier.height(6.dp))
+        val span = (range.last - range.first).coerceAtLeast(1)
+        val fraction = ((value - range.first).toFloat() / span).coerceIn(0f, 1f)
+        var trackWidth by remember { mutableStateOf(1) }
+        Box(
+            Modifier.fillMaxWidth().height(28.dp)
+                .onSizeChanged { trackWidth = it.width }
+                .semantics { contentDescription = "$title, $text" }
+                .pointerInput(range, trackWidth) {
+                    fun pick(x: Float) {
+                        val f = (x / trackWidth.coerceAtLeast(1)).coerceIn(0f, 1f)
+                        onChange(range.first + (f * span).roundToInt())
+                    }
+                    awaitEachGesture {
+                        val down = awaitFirstDown()
+                        pick(down.position.x)
+                        drag(down.id) { change ->
+                            pick(change.position.x)
+                            change.consume()
+                        }
+                    }
+                },
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(DuetColors.Line))
+            Box(Modifier.fillMaxWidth(fraction).height(4.dp).clip(CircleShape).background(DuetColors.Accent))
+            Box(
+                Modifier.offset { IntOffset((fraction * (trackWidth - 14.dp.toPx())).roundToInt(), 0) }
+                    .size(14.dp).clip(CircleShape).background(DuetColors.Accent),
+            )
+        }
     }
 }
 

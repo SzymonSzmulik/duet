@@ -1,5 +1,6 @@
 package app.duet.music
 
+import app.duet.music.domain.Collection
 import app.duet.music.domain.Track
 import app.duet.music.extension.ExtensionManifest
 import app.duet.music.extension.ExtensionPermissions
@@ -18,6 +19,8 @@ class FakeSource(
     private val failSearch: String? = null,
     private val failResolve: String? = null,
     capabilities: Set<app.duet.music.extension.Capability> = emptySet(),
+    /** Collections this account has in its library: playlists, albums, artists. */
+    private val libraryItems: List<Collection> = emptyList(),
     /** A signed-out account: null for none, true when signing in is needed to play, false when optional. */
     signedOutNeeded: Boolean? = null,
     /** A signed-in account (for likes and playlists); false leaves the source without an account unless [signedOutNeeded] is set. */
@@ -42,6 +45,9 @@ class FakeSource(
         return !failLike && account?.signedIn?.value == true
     }
     override suspend fun search(query: String): List<Track> = failSearch?.let { throw IllegalStateException(it) } ?: results
+    override suspend fun library(): List<Collection> = libraryItems
+    /** Songs like [track]: the fake's search results minus the seed, so tests and screenshots get recommendations. */
+    override suspend fun similar(track: Track): List<Track> = results.filter { it.key != track.key }
     override suspend fun resolve(track: Track): Playable {
         resolves++
         return failResolve?.let { throw IllegalStateException(it) } ?: Playable.Stream("https://${manifest.id}.test/${track.id}")
@@ -69,5 +75,7 @@ class FakePlayer(private val accepts: (Playable) -> Boolean = { it is Playable.S
     fun advanceTo(positionMs: Long) { state.value = state.value.copy(positionMs = positionMs) }
 }
 
-fun track(source: String, id: String, title: String = "Song $id", artist: String = "Artist") =
-    Track(sourceId = source, id = id, title = title, artist = artist, durationMs = 200_000)
+fun track(
+    source: String, id: String, title: String = "Song $id", artist: String = "Artist",
+    album: String? = null, artworkUrl: String? = null, durationMs: Long = 134_000,
+) = Track(sourceId = source, id = id, title = title, artist = artist, album = album, artworkUrl = artworkUrl, durationMs = durationMs)

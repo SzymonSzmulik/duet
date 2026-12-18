@@ -3,6 +3,7 @@ package app.duet.music.ui.library
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,8 +51,12 @@ import app.duet.music.extension.SourceRegistry
 import app.duet.music.library.Playlists
 import app.duet.music.ui.components.Artwork
 import app.duet.music.ui.components.EmptyState
+import app.duet.music.ui.components.ExplicitBadge
+import app.duet.music.ui.components.MigrateGlyph
 import app.duet.music.ui.components.PageScaffold
 import app.duet.music.ui.components.PrimaryButton
+import app.duet.music.ui.components.SourceDot
+import app.duet.music.ui.components.SourceMarks
 import app.duet.music.ui.components.diagonal
 import app.duet.music.ui.components.trackClick
 import app.duet.music.ui.player.formatTime
@@ -97,7 +102,7 @@ fun PlaylistScreen(
         recommended = if (from == null) emptyList() else {
             val have = p.tracks.mapTo(HashSet()) { it.key }
             runCatching { sources[from.sourceId]?.similar(from).orEmpty() }.getOrDefault(emptyList())
-                .filter { it.key !in have }.distinctBy { it.key }.take(5)
+                .filter { it.key !in have }.distinctBy { it.key }.take(3)
         }
     }
 
@@ -115,16 +120,19 @@ fun PlaylistScreen(
     val visible = if (editing) p.tracks else shown
 
     val totalMin = (p.tracks.sumOf { it.durationMs ?: 0L } / 60_000L).toInt()
-    val meta = "Duet · " + (if (p.tracks.size == 1) "1 song" else "${p.tracks.size} songs") + if (totalMin > 0) " · ${totalMin} min" else ""
+    // The owner is the one service every song comes from; a Duet playlist mixing services says Duet.
+    val owner = p.tracks.mapNotNull { SourceMarks.nameOf(it.sourceId) }.distinct().singleOrNull() ?: "Duet"
+    val heroSources = SourceMarks.of(p.tracks)
+    val meta = "$owner · " + (if (p.tracks.size == 1) "1 song" else "${p.tracks.size} songs") + if (totalMin > 0) " · ${totalMin} min" else ""
     app.duet.music.ui.components.PageChrome(onBack, action = {
         app.duet.music.ui.components.RoundIconButton(
-            DuetIcons.Next, "Move playlist to another service", onClick = { onMigrate?.invoke() },
+            MigrateGlyph, "Move playlist to another service", onClick = { onMigrate?.invoke() },
         )
     }) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = app.duet.music.ui.theme.DuetDimens.BottomSpace.dp)) {
             item {
                 // The hero: a square cover on the left, what this is and what is in it on the right.
-                PlaylistHero(p.tracks, p.name, kicker = null, meta = meta)
+                PlaylistHero(p.tracks, p.name, kicker = null, meta = meta, sourceIds = heroSources, onEdit = { editing = true })
                 // One wide Play, then round buttons for everything else, as the design has it.
                 Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (visible.isNotEmpty()) app.duet.music.ui.components.PlayPill(Modifier.weight(1f)) { onPlay(visible, 0) }
@@ -132,9 +140,9 @@ fun PlaylistScreen(
                     PlaylistDownloadButton(p.tracks, downloads)
                 }
                 if (visible.size > 1 && !editing) SortControl(sort) { sort = it }
-                if (p.tracks.isNotEmpty()) Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (editing || p.tracks.isEmpty()) Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Chip("+ Add songs") { adding = true }
-                    Chip(if (editing) "Done" else "Edit") { editing = !editing }
+                    if (editing) Chip("Done") { editing = false }
                 }
                 if (editing) Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Chip("Rename") { renaming = true }
@@ -162,6 +170,7 @@ fun PlaylistScreen(
                             if (loaded) app.duet.music.ui.components.PlayingBars(playing = playing)
                             Text(t.title, style = DuetType.RowTitle.copy(fontSize = 12.5f.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 color = if (loaded) DuetColors.Accent else DuetColors.Text, modifier = Modifier.weight(1f, fill = false))
+                            if (t.explicit) ExplicitBadge()
                         }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(t.artist, style = DuetType.RowSub, color = DuetColors.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -209,7 +218,10 @@ fun PlaylistScreen(
                     ) {
                         Artwork(t.artworkUrl, seed = t.key, size = 44, radius = 6)
                         Column(Modifier.weight(1f)) {
-                            Text(t.title, style = DuetType.RowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text(t.title, style = DuetType.RowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                                if (t.explicit) ExplicitBadge()
+                            }
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(t.artist, style = DuetType.RowSub, color = DuetColors.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f, fill = false))
@@ -227,10 +239,17 @@ fun PlaylistScreen(
 }
 
 /** The shared hero of a playlist or collection page: 142 dp mosaic cover, optional kicker, title and meta line. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-internal fun PlaylistHero(tracks: List<Track>, title: String, kicker: String?, meta: String) {
+internal fun PlaylistHero(
+    tracks: List<Track>, title: String, kicker: String?, meta: String,
+    sourceIds: List<String> = emptyList(),
+    /** Long press the hero to enter edit mode, where the rename and reorder buttons live. */
+    onEdit: (() -> Unit)? = null,
+) {
     Row(
-        Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 16.dp),
+        Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 16.dp)
+            .then(if (onEdit != null) Modifier.combinedClickable(onClickLabel = "Edit playlist", onClick = {}, onLongClick = onEdit) else Modifier),
         verticalAlignment = Alignment.Bottom,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -244,7 +263,11 @@ internal fun PlaylistHero(tracks: List<Track>, title: String, kicker: String?, m
                 DuetType.titled(title), style = DuetType.Display(26), maxLines = 3, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 4.dp, bottom = 6.dp).semantics { heading() },
             )
-            Text(meta, style = DuetType.RowSub.copy(fontSize = 11.sp), color = DuetColors.TextDim, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(meta, style = DuetType.RowSub.copy(fontSize = 11.sp), color = DuetColors.TextDim, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false))
+                SourceDot(sourceIds, size = 7)
+            }
         }
     }
 }

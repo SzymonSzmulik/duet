@@ -134,9 +134,10 @@ private fun ErrorBanner(alert: ErrorAlert, onDismiss: (Long) -> Unit) {
     val ok = alert.error.ok
     val tone = if (ok) Color(0xFF3FBF8F) else Color(0xFFFF6A5C)
     val onTone = if (ok) Color(0xFF08241A) else Color(0xFF1A0B09)
+    val neutral = Color.White.copy(alpha = 0.14f)
     Row(
-        Modifier.fillMaxWidth().clip(shape).background(DuetColors.SurfaceRaised).border(1.dp, tone, shape)
-            .padding(start = 12.dp, top = 10.dp, bottom = 10.dp, end = 6.dp),
+        Modifier.fillMaxWidth().clip(shape).background(DuetColors.SurfaceRaised).border(1.dp, neutral, shape)
+            .padding(start = 12.dp, top = 10.dp, bottom = 10.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -152,18 +153,22 @@ private fun ErrorBanner(alert: ErrorAlert, onDismiss: (Long) -> Unit) {
             Text(
                 alert.error.code,
                 style = DuetType.RowSub.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, letterSpacing = 0.4.sp),
-                color = Color(0xFFFFC0B8),
+                color = DuetColors.TextDim,
                 modifier = Modifier.padding(top = 4.dp).clip(duetShape(4)).background(Color.White.copy(alpha = 0.09f)).padding(horizontal = 5.dp, vertical = 1.dp),
             )
         }
-        if (alert.actionLabel != null && alert.onAction != null) Text(
-            alert.actionLabel, style = DuetType.Chip.copy(fontSize = 13.sp), color = DuetColors.Accent,
-            modifier = Modifier.clip(duetShape(8)).clickable(role = Role.Button) { alert.onAction() }.padding(horizontal = 10.dp, vertical = 10.dp),
-        )
-        Text(
-            "✕", style = DuetType.Chip.copy(fontSize = 14.sp), color = DuetColors.TextDim,
-            modifier = Modifier.clip(duetShape(8)).clickable(role = Role.Button, onClickLabel = "Dismiss") { onDismiss(alert.id) }
-                .padding(horizontal = 10.dp, vertical = 10.dp),
-        )
+        if (alert.actionLabel != null && alert.onAction != null) Box(
+            Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.06f)).border(1.dp, neutral, CircleShape)
+                .clickable(role = Role.Button) { alert.onAction() }.padding(horizontal = 14.dp, vertical = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(alert.actionLabel, style = DuetType.Chip.copy(fontSize = 13.sp), color = DuetColors.Text)
+        }
+        Box(
+            Modifier.size(32.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = "Dismiss") { onDismiss(alert.id) },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("✕", style = DuetType.Chip.copy(fontSize = 14.sp), color = DuetColors.TextDim)
+        }
     }
 }

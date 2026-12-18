@@ -49,9 +49,10 @@ import app.duet.music.domain.Track
 import app.duet.music.extension.SourceRegistry
 import app.duet.music.search.SearchModel
 import app.duet.music.ui.components.Artwork
+import app.duet.music.ui.components.ExplicitBadge
 import app.duet.music.ui.components.trackClick
+import app.duet.music.ui.components.SourceDot
 import app.duet.music.ui.components.SourceLine
-import app.duet.music.ui.components.diagonal
 import app.duet.music.ui.theme.DuetColors
 import app.duet.music.ui.theme.duetShape
 import app.duet.music.ui.theme.DuetDimens
@@ -259,7 +260,7 @@ private fun CollectionRow(c: Collection, sourceName: String, sourceColor: Color,
     ) {
         // Artists are round, albums and playlists square (the usual music-app cue).
         val radius = if (c.kind == SearchKind.Artists) DuetDimens.RowArt / 2 else DuetDimens.RadiusTile
-        Artwork(c.artworkUrl, diagonal(0xFF3A3A3A, 0xFF111111), size = DuetDimens.RowArt, radius = radius)
+        Artwork(c.artworkUrl, seed = c.key, size = DuetDimens.RowArt, radius = radius)
         Column(Modifier.weight(1f)) {
             Text(c.title, style = DuetType.RowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
             SourceLine(c.subtitle, sourceIds = listOf(c.sourceId))
@@ -295,11 +296,18 @@ private fun SearchStart(recent: List<Track>, playingKey: String?, contentPadding
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Artwork(t.artworkUrl, diagonal(0xFF3A3A3A, 0xFF111111), size = DuetDimens.RowArt, radius = DuetDimens.RadiusTile)
+                Artwork(t.artworkUrl, seed = t.key, size = DuetDimens.RowArt, radius = DuetDimens.RadiusTile)
                 Column(Modifier.weight(1f)) {
-                    Text(t.title, style = DuetType.RowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        color = if (t.key == playingKey) DuetColors.Accent else DuetColors.Text)
-                    Text(t.artist, style = DuetType.RowSub, color = DuetColors.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(t.title, style = DuetType.RowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            color = if (t.key == playingKey) DuetColors.Accent else DuetColors.Text, modifier = Modifier.weight(1f, fill = false))
+                        if (t.explicit) ExplicitBadge()
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(t.artist, style = DuetType.RowSub, color = DuetColors.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false))
+                        SourceDot(listOf(t.sourceId), size = 7)
+                    }
                 }
             }
         }
@@ -366,12 +374,15 @@ private fun ResultRow(track: Track, sourceName: String, sourceColor: Color, play
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Artwork(track.artworkUrl, diagonal(0xFF3A3A3A, 0xFF111111), size = DuetDimens.RowArt, radius = DuetDimens.RadiusTile)
+        Artwork(track.artworkUrl, seed = track.key, size = DuetDimens.RowArt, radius = DuetDimens.RadiusTile)
         Column(Modifier.weight(1f)) {
-            Text(
-                track.title, style = DuetType.RowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                color = if (playing) DuetColors.Accent else DuetColors.Text,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(
+                    track.title, style = DuetType.RowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    color = if (playing) DuetColors.Accent else DuetColors.Text, modifier = Modifier.weight(1f, fill = false),
+                )
+                if (track.explicit) ExplicitBadge()
+            }
             SourceLine(listOf(label, track.artist).filter { it.isNotBlank() }.joinToString(" · "), sourceIds = listOf(track.sourceId))
         }
         IconButton(onClick = onAdd, modifier = Modifier.size(DuetDimens.MinTouchTarget.dp)) {

@@ -64,6 +64,9 @@ import app.duet.music.player.RepeatMode
 import app.duet.music.ui.components.Artwork
 import app.duet.music.ui.components.SourceDot
 import app.duet.music.ui.components.diagonal
+import app.duet.music.ui.components.placeholderArt
+import app.duet.music.ui.components.placeholderShapes
+import androidx.compose.ui.graphics.LinearGradient
 import app.duet.music.ui.theme.DuetColors
 import app.duet.music.ui.theme.duetShape
 import app.duet.music.ui.theme.DuetDimens
@@ -123,9 +126,10 @@ internal fun StudioPlayer(
     save: SaveUi?, onOpenArtist: (() -> Unit)?, liked: Boolean?, onToggleLike: () -> Unit,
     sleepMinutes: Int, onSleep: ((Int) -> Unit)?,
     /** The cover's colour when the song has no artwork (the style editor's preview uses a song-like colour). */
-    artFallback: Color = Color(0xFF3A3D5A),
+    artFallback: Color? = null,
 ) {
-    val art = rememberArtColor(track.artworkUrl, fallback = artFallback)
+    val placeholder = remember(track.key) { placeholderArt(track.key) }
+    val art = rememberArtColor(track.artworkUrl, fallback = artFallback ?: Color(0xFF3A3D5A))
     val style = app.duet.music.ui.theme.LocalStyle.current
     val desktop = app.duet.music.ui.desktop.LocalDesktop.current
     // The full-cover look has no separate cover; on a computer, where the cover is always shown beside the controls, it takes the blurred look.
@@ -139,7 +143,7 @@ internal fun StudioPlayer(
             if (track.artworkUrl != null) coil3.compose.AsyncImage(
                 model = largeArtwork(track.artworkUrl), contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                 modifier = Modifier.fillMaxWidth().fillMaxHeight(0.7f),
-            )
+            ) else Box(Modifier.fillMaxWidth().fillMaxHeight(0.7f).background(placeholder).placeholderShapes(track.key))
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.35f), 0.25f to Color.Transparent, 0.42f to Color.Black.copy(alpha = 0.15f), 0.66f to Color.Black.copy(alpha = 0.85f), 1f to Color.Black)))
         }
         if (bg == app.duet.music.ui.theme.PlayerBackground.Blur) androidx.compose.animation.Crossfade(track.artworkUrl, animationSpec = androidx.compose.animation.core.tween(600), label = "blur") { url ->
@@ -193,9 +197,7 @@ internal fun StudioPlayer(
                             if (largeArtwork(url) != url) coil3.compose.AsyncImage(
                                 model = largeArtwork(url), contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize(),
                             )
-                        } else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Icon(if (live) DuetIcons.Radio else DuetIcons.Library, null, tint = Color.White.copy(alpha = 0.5f), modifier = Modifier.size(72.dp))
-                        }
+                        } else Box(Modifier.fillMaxSize().background(placeholder).placeholderShapes(track.key))
                     }
                 }
             }
@@ -229,7 +231,7 @@ internal fun StudioPlayer(
                 )
             }
             when (style.playerBelow) {
-                // Chip pills: Like, Up next, Lyrics (plus Save and Sleep when available).
+                // Chip pills: Like, Up next, Lyrics (plus Save when available, and Sleep only while a timer runs).
                 app.duet.music.ui.theme.PlayerBelow.Icons -> Row(
                     Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
@@ -244,7 +246,7 @@ internal fun StudioPlayer(
                     ChipPill(DuetIcons.Queue, "Up next", onOpenQueue)
                     if (showLyricsButton && !live) ChipPill(DuetIcons.Lyrics, "Lyrics", onOpenLyrics)
                     save?.let { ChipPill(it.icon, it.label, it.onClick) }
-                    if (onSleep != null) SleepButton(sleepMinutes, onSleep)
+                    if (onSleep != null && sleepMinutes > 0) SleepButton(sleepMinutes, onSleep)
                 }
                 app.duet.music.ui.theme.PlayerBelow.Lyrics -> if (showLyricsButton && !live) BelowLine("Lyrics", onOpenLyrics) else BelowLine("Queue", onOpenQueue)
                 app.duet.music.ui.theme.PlayerBelow.Next -> BelowLine(

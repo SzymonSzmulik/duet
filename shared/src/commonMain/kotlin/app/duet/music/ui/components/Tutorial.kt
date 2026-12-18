@@ -69,7 +69,7 @@ fun tutorialSteps(hasTrack: Boolean): List<TutorialStep> = listOf(
     TutorialStep(
         "This is Home",
         "Your music from YouTube Music and Spotify in one place. Tap Both, YT Music or Spotify to filter every section.",
-        TutorialTarget.Home, Spotlight(0.03f, 0.05f, 0.94f, 0.28f),
+        TutorialTarget.Home, Spotlight(0.03f, 0.035f, 0.94f, 0.085f),
     ),
     TutorialStep(
         "All, YT Music or Spotify",
@@ -237,7 +237,7 @@ fun TutorialOverlay(steps: List<TutorialStep>, index: Int, onBack: () -> Unit, o
                     modifier = Modifier.clip(duetShape(8)).clickable(role = Role.Button, onClick = onSkip).padding(horizontal = 10.dp, vertical = 10.dp),
                 )
                 Spacer(Modifier.weight(1f))
-                if (index > 0) TutorialButton("Back", filled = false, onClick = onBack)
+                TutorialButton("Back", filled = false, enabled = index > 0, onClick = onBack)
                 TutorialButton(if (last) "Done" else "Next", filled = true, onClick = onNext)
             }
         }
@@ -245,14 +245,24 @@ fun TutorialOverlay(steps: List<TutorialStep>, index: Int, onBack: () -> Unit, o
 }
 
 @Composable
-private fun TutorialButton(label: String, filled: Boolean, onClick: () -> Unit) {
+private fun TutorialButton(label: String, filled: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
     val shape = duetShape(9)
+    val background = when {
+        filled && enabled -> DuetColors.Accent
+        filled -> DuetColors.Accent.copy(alpha = 0.35f)
+        else -> DuetColors.Surface
+    }
+    val textColor = when {
+        !enabled -> DuetColors.TextDim.copy(alpha = 0.5f)
+        filled -> DuetColors.OnAccent
+        else -> DuetColors.Text
+    }
     Box(
         Modifier.clip(shape)
-            .then(if (filled) Modifier.background(DuetColors.Accent) else Modifier.background(DuetColors.Surface))
-            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
+            .background(background)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, style = DuetType.Chip.copy(fontSize = 13.sp), color = if (filled) DuetColors.OnAccent else DuetColors.Text, textAlign = TextAlign.Center)
+        Text(label, style = DuetType.Chip.copy(fontSize = 13.sp), color = textColor, textAlign = TextAlign.Center)
     }
 }

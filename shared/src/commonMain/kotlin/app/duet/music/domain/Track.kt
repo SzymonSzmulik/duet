@@ -12,6 +12,7 @@ data class Track(
     val album: String? = null,
     val artworkUrl: String? = null,
     val durationMs: Long? = null,
+    val explicit: Boolean = false,
 ) {
     /** Unique across sources. */
     val key: String get() = "$sourceId:$id"

@@ -52,12 +52,14 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import app.duet.music.ui.components.Artwork
 import app.duet.music.ui.components.EmptyState
+import app.duet.music.ui.components.ExplicitBadge
+import app.duet.music.ui.components.MigrateGlyph
 import app.duet.music.ui.components.PageScaffold
 import app.duet.music.ui.components.PrimaryButton
 import app.duet.music.ui.components.RemoveDownloadDialog
+import app.duet.music.ui.components.SourceMarks
 import app.duet.music.ui.components.trackClick
 import app.duet.music.ui.components.SourceLine
-import app.duet.music.ui.components.diagonal
 import app.duet.music.ui.player.formatTime
 import app.duet.music.ui.theme.DuetColors
 import app.duet.music.ui.theme.duetShape
@@ -169,12 +171,12 @@ fun CollectionScreen(
         recommended = if (from == null) emptyList() else {
             val have = tracks.orEmpty().mapTo(HashSet()) { it.key }
             runCatching { sources[from.sourceId]?.similar(from).orEmpty() }.getOrDefault(emptyList())
-                .filter { it.key !in have }.distinctBy { it.key }.take(5)
+                .filter { it.key !in have }.distinctBy { it.key }.take(3)
         }
     }
     app.duet.music.ui.components.PageChrome(onBack, action = {
         app.duet.music.ui.components.RoundIconButton(
-            DuetIcons.Next, "Move playlist to another service", onClick = { onMigrate?.invoke() },
+            MigrateGlyph, "Move playlist to another service", onClick = { onMigrate?.invoke() },
         )
     }) {
         val list = tracks
@@ -195,18 +197,20 @@ fun CollectionScreen(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 item {
-                    Column(Modifier.fillMaxWidth()) {
-                        PlaylistHero(list, title, kicker, meta)
+                    // The hero: a square cover on the left, what this is and what is in it on the right.
+                    val heroSources = SourceMarks.of(list).ifEmpty { listOf(collection.sourceId) }
+                    val onEditHero: (() -> Unit)? = if (editable) { { editing = !editing } } else null
+                    PlaylistHero(list, title, kicker, meta, sourceIds = heroSources, onEdit = onEditHero)
                         if (list.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             app.duet.music.ui.components.PlayPill(Modifier.weight(1f)) { onPlay(shown, 0) }
                             app.duet.music.ui.components.RoundIconButton(DuetIcons.Shuffle, "Shuffle $title") { onPlay(shown.shuffled(), 0) }
                             PlaylistDownloadButton(list, downloads)
                         }
                         if (list.size > 1 && !editing) Box(Modifier.padding(bottom = 6.dp)) { SortControl(sort) { sort = it } }
-                        if (editable && list.isNotEmpty()) Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (editable && editing) Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             EditChip("+ Add songs") { adding = true }
-                            EditChip(if (editing) "Done" else "Edit") { editing = !editing }
-                            if (editing) EditChip("Rename") { renaming = true }
+                            EditChip("Done") { editing = false }
+                            EditChip("Rename") { renaming = true }
                         }
                         if (editing && onRemoveFromLibrary != null && source?.canRemoveFromLibrary(collection) == true) EditChip("Delete playlist") { if (!busy) deleting = true }
                         note?.let { Text(it, style = DuetType.RowSub, color = DuetColors.Accent, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) }
@@ -214,7 +218,6 @@ fun CollectionScreen(
                             "+ Save to my playlists", style = DuetType.Chip, color = DuetColors.TextDim,
                             modifier = Modifier.clip(duetShape(20)).clickable(role = Role.Button) { onCopy(list) }.padding(horizontal = 12.dp, vertical = 8.dp),
                         )
-                    }
                 }
                 if (list.isEmpty()) item {
                     if (editable) Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -246,6 +249,7 @@ fun CollectionScreen(
                                     if (loaded) app.duet.music.ui.components.PlayingBars(playing = playing)
                                     Text(t.title, style = DuetType.RowTitle.copy(fontSize = 12.5f.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
                                         color = if (loaded) DuetColors.Accent else DuetColors.Text, modifier = Modifier.weight(1f, fill = false))
+                                    if (t.explicit) ExplicitBadge()
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Text(t.artist, style = DuetType.RowSub, color = DuetColors.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -267,8 +271,9 @@ fun CollectionScreen(
                                 }
                             } else {
                                 t.durationMs?.let { Text(formatTime(it), style = DuetType.RowSub, color = DuetColors.TextDim, maxLines = 1) }
-                                if (onRemove != null) IconButton(onClick = { if (askBeforeRemove) removing = t else onRemove(t) }, modifier = Modifier.size(44.dp)) {
-                                    Icon(DuetIcons.Clear, if (askBeforeRemove) "Remove download" else "Remove from playlist", tint = DuetColors.TextDim, modifier = Modifier.size(20.dp))
+                                // Downloads keep a direct remove button; Liked and other lists drop it from the row.
+                                if (onRemove != null && askBeforeRemove) IconButton(onClick = { removing = t }, modifier = Modifier.size(44.dp)) {
+                                    Icon(DuetIcons.Clear, "Remove download", tint = DuetColors.TextDim, modifier = Modifier.size(20.dp))
                                 }
                                 IconButton(onClick = { menu(t) }, modifier = Modifier.size(44.dp)) {
                                     Icon(DuetIcons.More, contentDescription = "More options for ${t.title}", tint = DuetColors.TextDim, modifier = Modifier.size(20.dp))
@@ -298,7 +303,10 @@ fun CollectionScreen(
                             ) {
                                 Artwork(t.artworkUrl, seed = t.key, size = 44, radius = 6)
                                 Column(Modifier.weight(1f)) {
-                                    Text(t.title, style = DuetType.RowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Text(t.title, style = DuetType.RowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                                        if (t.explicit) ExplicitBadge()
+                                    }
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Text(t.artist, style = DuetType.RowSub, color = DuetColors.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f, fill = false))

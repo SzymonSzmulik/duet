@@ -222,13 +222,13 @@ enum class Flag(val key: String, val default: Boolean, val title: String, val de
     SourceLine("player.sourceLine", true, "Source and quality in the player", "The line that says which service plays the song and how well"),
     AutoPlayRadioInCar("auto.playFavouriteRadio", false, "Play a favourite station in the car", "When Android Auto connects and nothing is playing, start the favourite station you listened to last"),
     DownloadWifiOnly("downloads.wifiOnly", true, "Download on Wi-Fi only", "Saves your mobile data"),
-    DataSaver("net.dataSaver", false, "Data saver", "Lower quality and no video, to use less of your data"),
+    DataSaver("net.dataSaver", false, "Data saver", "Lowest quality, no videos"),
     DownloadOverMobile("downloads.overMobile", false, "Download over mobile data", "Off: downloads wait for Wi-Fi"),
     Gapless("play.gapless", true, "Gapless playback", "No silence between songs that run together"),
     NormalizeVolume("play.normalize", true, "Normalize volume", "Plays every song at about the same loudness"),
     AllowExplicit("play.allowExplicit", true, "Allow explicit content", "Off: songs marked explicit are skipped"),
     AutoplayWhenQueueEnds("play.autoplay", true, "Autoplay when the queue ends", "Keeps going with similar songs instead of stopping"),
-    VideoPlayback("play.video", false, "Play video where there is one", "Uses a lot more data than audio"),
+    VideoPlayback("play.video", true, "Play YouTube Music videos", "When a video is available"),
 }
 
 /**

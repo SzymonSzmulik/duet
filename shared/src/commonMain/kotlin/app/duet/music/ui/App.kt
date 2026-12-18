@@ -259,6 +259,67 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
                       val shelves = graph.home.visibleShelves(graph.home.shelves.collectAsState().value, quickPicks)
                           .filter { keep(it.sourceId) && "${it.sourceId}:${it.title}" !in hidden }
                       val saved = graph.downloads?.saved?.collectAsState()?.value.orEmpty().filter { keep(it.sourceId) }
+                      val radioSeeds = graph.home.radioSeeds(recent)
+                      var mixCounts by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
+                      LaunchedEffect(radioSeeds) {
+                          mixCounts = radioSeeds.associate { seed -> seed.key to runCatching { graph.home.radioFor(seed).size }.getOrDefault(0) }
+                      }
+                      val libraryItems = graph.library.items.collectAsState().value.filter { keep(it.sourceId) }
+                      val likedTracks = graph.likes.list.collectAsState().value
+                      val duetPlaylists = graph.playlists.list.collectAsState().value
+                      val libraryArtists = libraryItems.filter { it.kind == app.duet.music.domain.SearchKind.Artists }
+                      val libraryAlbums = libraryItems.filter { it.kind == app.duet.music.domain.SearchKind.Albums }
+                      val likedCollectionIds = setOf("VLLM", "spotify:collection:tracks")
+                      val libraryPlaylists = libraryItems.filter {
+                          it.kind == app.duet.music.domain.SearchKind.Playlists && it.id !in likedCollectionIds &&
+                              !it.title.equals("Liked Songs", true) && !it.title.equals("Liked music", true)
+                      }
+                      val artistShortcut = libraryArtists.firstOrNull()?.let { c ->
+                          app.duet.music.ui.home.HomeShortcut(
+                              "lib:" + c.key, c.title, c.artworkUrl, subtitle = "Artist", sourceIds = listOf(c.sourceId), circle = true,
+                          ) { pages += Page.CollectionPage(c) }
+                      } ?: recent.firstOrNull { it.artist.isNotBlank() }?.let { t ->
+                          val name = app.duet.music.lyrics.LyricsService.firstArtist(t.artist)
+                          app.duet.music.ui.home.HomeShortcut(
+                              "artist:" + name.lowercase(), name, t.artworkUrl, subtitle = "Artist",
+                              sourceIds = recent.filter { app.duet.music.lyrics.LyricsService.firstArtist(it.artist).equals(name, true) }
+                                  .map { it.sourceId }.distinct(),
+                              circle = true,
+                          ) { openArtist(t) }
+                      }
+                      val albumShortcut = libraryAlbums.firstOrNull()?.let { c ->
+                          val sub = if (c.subtitle.isBlank()) "Album" else if (c.subtitle.startsWith("Album", true)) c.subtitle else "Album · ${c.subtitle}"
+                          app.duet.music.ui.home.HomeShortcut(
+                              "lib:" + c.key, c.title, c.artworkUrl, subtitle = sub, sourceIds = listOf(c.sourceId),
+                          ) { pages += Page.CollectionPage(c) }
+                      }
+                      val servicePlaylistShortcut = libraryPlaylists.firstOrNull()?.let { c ->
+                          val sub = if (c.subtitle.isBlank()) "Playlist" else if (c.subtitle.startsWith("Playlist", true)) c.subtitle else "Playlist · ${c.subtitle}"
+                          app.duet.music.ui.home.HomeShortcut(
+                              "lib:" + c.key, c.title, c.artworkUrl, subtitle = sub, sourceIds = listOf(c.sourceId),
+                          ) { pages += Page.CollectionPage(c) }
+                      }
+                      val likedShortcut = likedTracks.takeIf { it.isNotEmpty() }?.let { l ->
+                          app.duet.music.ui.home.HomeShortcut(
+                              "liked", "Liked Songs", l.firstOrNull()?.artworkUrl,
+                              subtitle = "Playlist · " + songCount(l.size),
+                              sourceIds = app.duet.music.ui.components.SourceMarks.of(l),
+                          ) { pages += Page.Liked }
+                      }
+                      val duetShortcuts = duetPlaylists.take(4).map { p ->
+                          app.duet.music.ui.home.HomeShortcut(
+                              "pl:" + p.id, p.name, p.tracks.firstOrNull()?.artworkUrl,
+                              subtitle = "Playlist · " + songCount(p.tracks.size),
+                              sourceIds = app.duet.music.ui.components.SourceMarks.of(p.tracks),
+                          ) { pages += Page.PlaylistPage(p.id) }
+                      }
+                      val recentShortcuts = recent.take(6).mapIndexed { i, t ->
+                          app.duet.music.ui.home.HomeShortcut(
+                              t.key, t.title, t.artworkUrl, subtitle = "Song · " + t.artist, sourceIds = listOf(t.sourceId),
+                          ) { graph.player.playAll(recent, i) }
+                      }
+                      val shortcuts = (listOfNotNull(artistShortcut, albumShortcut, servicePlaylistShortcut, likedShortcut) + duetShortcuts + recentShortcuts)
+                          .distinctBy { it.key }.take(4)
                       HomeScreen(
                           ui = HomeUi(
                               greetingFor(currentHour()), recent, saved, shelves,
@@ -269,28 +330,13 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
                               showJumpBackIn = HomeSection.JumpBackIn.id !in hidden,
                               showSaved = HomeSection.Saved.id !in hidden,
                               showRecent = HomeSection.Recent.id !in hidden,
-                              radioSeeds = graph.home.radioSeeds(recent),
+                              radioSeeds = radioSeeds,
+                              mixCounts = mixCounts,
                               showRadio = HomeSection.Radio.id !in hidden,
                               userName = graph.sources.music.firstNotNullOfOrNull { p ->
                                   p.account?.status?.collectAsState()?.value?.takeIf { it.startsWith("Signed in as ") }?.removePrefix("Signed in as ")
                               },
-                              shortcuts = listOfNotNull(graph.likes.list.collectAsState().value.takeIf { it.isNotEmpty() }?.let { l ->
-                                  app.duet.music.ui.home.HomeShortcut(
-                                      "liked", "Liked songs", l.first().artworkUrl,
-                                      subtitle = "Playlist · " + songCount(l.size),
-                                      sourceIds = app.duet.music.ui.components.SourceMarks.of(l),
-                                  ) { pages += Page.Liked }
-                              }) + graph.playlists.list.collectAsState().value.take(4).map { p ->
-                                  app.duet.music.ui.home.HomeShortcut(
-                                      "pl:" + p.id, p.name, p.tracks.firstOrNull()?.artworkUrl,
-                                      subtitle = "Playlist · " + songCount(p.tracks.size),
-                                      sourceIds = app.duet.music.ui.components.SourceMarks.of(p.tracks),
-                                  ) { pages += Page.PlaylistPage(p.id) }
-                              } + recent.take(6).mapIndexed { i, t ->
-                                  app.duet.music.ui.home.HomeShortcut(
-                                      t.key, t.title, t.artworkUrl, subtitle = "Song · " + t.artist, sourceIds = listOf(t.sourceId),
-                                  ) { graph.player.playAll(recent, i) }
-                              },
+                              shortcuts = shortcuts,
                               // The design keeps this card at the top of Home whether or not something is loaded.
                               resume = player.track ?: recent.firstOrNull(),
                           ),
@@ -482,7 +528,8 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
                           val c = app.duet.music.domain.Collection("local", if (page.cached) "cached" else "downloaded", app.duet.music.domain.SearchKind.Playlists,
                               if (page.cached) "Played offline" else "Downloaded", if (page.cached) "Played before, kept on this phone" else "Saved on this phone")
                           CollectionScreen(c, graph.sources, player.track?.key, onPlay = graph.player::playAll, onBack = close, preloaded = list,
-                              onRemove = graph.downloads?.takeIf { !page.cached }?.let { d -> { t -> d.delete(t.key) } })
+                              onRemove = graph.downloads?.takeIf { !page.cached }?.let { d -> { t -> d.delete(t.key) } },
+                              playing = player.status == PlaybackStatus.Playing, onAddToQueue = graph.player::addToQueue)
                       }
                       is Page.PlaylistPage -> app.duet.music.ui.library.PlaylistScreen(page.id, graph.playlists, graph.sources, player.track?.key,
                           onPlay = graph.player::playAll, onBack = close, downloads = graph.downloads,
@@ -492,12 +539,14 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
                           graph.sources, player.track?.key, onPlay = graph.player::playAll, onBack = close,
                           preloaded = graph.likes.list.collectAsState().value, onRemove = graph::unlike, askBeforeRemove = false,
                           downloads = graph.downloads,
+                          playing = player.status == PlaybackStatus.Playing, onAddToQueue = graph.player::addToQueue,
                       )
                       Page.History -> {
                           val list = graph.history.recent.collectAsState().value
                           CollectionScreen(
                               app.duet.music.domain.Collection("local", "history", app.duet.music.domain.SearchKind.Playlists, "History", "Played on this phone"),
                               graph.sources, player.track?.key, onPlay = graph.player::playAll, onBack = close, preloaded = list,
+                              playing = player.status == PlaybackStatus.Playing, onAddToQueue = graph.player::addToQueue,
                           )
                       }
                       Page.Stats -> {
@@ -515,7 +564,8 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
                           onCopy = { tracks -> val id = graph.playlists.create(page.collection.title).id; graph.playlists.addAll(id, tracks); pages += Page.PlaylistPage(id) },
                           onEdited = graph.library::refresh,
                           onRemoveFromLibrary = graph.library::remove,
-                          downloads = graph.downloads)
+                          downloads = graph.downloads,
+                          playing = player.status == PlaybackStatus.Playing, onAddToQueue = graph.player::addToQueue)
                       Page.Lyrics -> app.duet.music.ui.theme.OnArtTheme { LyricsScreen(player, graph.lyrics, graph.player, onClose = close) }
                       Page.ThemeShop -> app.duet.music.ui.settings.ThemeShopScreen(graph.shop, onBack = close,
                           onSignIn = { pages += Page.Source(app.duet.music.sources.ytmusic.YouTubeMusicProvider.ID) },
