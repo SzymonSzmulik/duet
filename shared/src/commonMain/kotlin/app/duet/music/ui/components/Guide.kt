@@ -83,7 +83,7 @@ fun PageScaffold(
         Row(Modifier.fillMaxWidth().padding(start = 14.dp, top = 6.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             RoundIconButton(DuetIcons.Back, backLabel, onClick = onBack)
         }
-        Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp)) {
+        Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = if (subtitle == null) 14.dp else 0.dp)) {
             if (kicker != null) Text(
                 kicker, fontSize = 10.sp, letterSpacing = 1.sp, fontWeight = FontWeight.SemiBold,
                 color = DuetColors.TextDim, modifier = Modifier.padding(bottom = 2.dp),
@@ -93,7 +93,7 @@ fun PageScaffold(
         if (subtitle != null) {
             Text(
                 subtitle, style = DuetType.RowSub, color = DuetColors.TextDim,
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 8.dp),
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 14.dp),
             )
         }
         val body = Modifier.fillMaxWidth().weight(1f)

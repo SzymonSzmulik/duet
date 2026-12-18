@@ -72,6 +72,7 @@ class FakeSource(
 
 class FakePlayer(
     private val initialPositionMs: Long = 0,
+    private val durationMs: Long = 200_000,
     private val accepts: (Playable) -> Boolean = { it is Playable.Stream },
 ) : SourcePlayer {
     override val state = MutableStateFlow(SourcePlayerState())
@@ -80,7 +81,7 @@ class FakePlayer(
     override fun canPlay(playable: Playable) = accepts(playable)
     override fun play(playable: Playable) {
         played += playable
-        state.value = SourcePlayerState(PlaybackStatus.Playing, positionMs = initialPositionMs, durationMs = 200_000)
+        state.value = SourcePlayerState(PlaybackStatus.Playing, positionMs = initialPositionMs, durationMs = durationMs)
     }
     override fun pause() { state.value = state.value.copy(status = PlaybackStatus.Paused) }
     override fun resume() { state.value = state.value.copy(status = PlaybackStatus.Playing) }

@@ -480,6 +480,7 @@ private fun HomeGroup(settings: AppSettings, sources: SourceRegistry, shelves: L
                 onDismiss = { addingBox = null },
             )
         }
+        Spacer(Modifier.height(12.dp))
         SettingsCard {
             NavRow(
                 title = "More sections",

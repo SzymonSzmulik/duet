@@ -153,7 +153,7 @@ class ScreenshotTest {
                 releaseFeed = "https://everyone.release.test/feed.json",
                 key = "",
             )
-            val graph = DuetGraph(SourceRegistry(listOf(yt, sp, RadioProvider(http))), listOf(FakePlayer(initialPositionMs = 68_000)), scope, AppSettings(store), "0.25.2",
+            val graph = DuetGraph(SourceRegistry(listOf(yt, sp, RadioProvider(http))), listOf(FakePlayer(initialPositionMs = 68_000, durationMs = 222_000)), scope, AppSettings(store), "0.25.2",
                 http = http, downloads = downloads, cache = cache,
                 releases = releases,
                 likes = app.duet.music.library.LikedSongs(store),

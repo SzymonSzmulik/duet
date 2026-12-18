@@ -34,7 +34,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -101,8 +105,16 @@ private fun LyricsLines(lyrics: Lyrics, positionMs: Long, onSeek: (Long) -> Unit
         LaunchedEffect(current) { if (current >= 0) list.animateScrollToItem(current, scrollOffset = -third) }
         LazyColumn(
             state = list,
-            modifier = Modifier.fillMaxSize().padding(top = 16.dp),
-            contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 8.dp, bottom = maxHeight),
+            modifier = Modifier.fillMaxSize().padding(top = 16.dp)
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    drawRect(
+                        brush = Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black, startY = 0f, endY = 24.dp.toPx()),
+                        blendMode = BlendMode.DstIn,
+                    )
+                },
+            contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 24.dp, bottom = maxHeight),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             itemsIndexed(lyrics.lines) { i, line ->

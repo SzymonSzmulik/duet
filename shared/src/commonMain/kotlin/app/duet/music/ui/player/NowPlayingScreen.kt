@@ -215,7 +215,7 @@ internal fun StudioPlayer(
             }
             gap(gapTitle)
             Column {
-                SeekBar(state, controls.seekTo, badge = if (live) "LIVE" else null)
+                SeekBar(state, state.durationMs ?: track.durationMs, controls.seekTo, badge = if (live) "LIVE" else null)
                 if (state.status == PlaybackStatus.Error) Text(
                     if (live) "This station isn't on the air right now. Try another one." else "Can't play this. (${state.error})",
                     style = DuetType.RowSub, color = Color(0xFFFFB4A8), modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
@@ -406,8 +406,8 @@ data class SaveUi(val label: String, val onClick: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SeekBar(state: PlayerState, onSeek: (Long) -> Unit, badge: String? = null) {
-    val duration = state.durationMs?.takeIf { it > 0 }
+private fun SeekBar(state: PlayerState, trackDurationMs: Long?, onSeek: (Long) -> Unit, badge: String? = null) {
+    val duration = (state.durationMs ?: trackDurationMs)?.takeIf { it > 0 }
     var dragging by remember { mutableStateOf<Float?>(null) }
     val fraction = dragging ?: duration?.let { (state.positionMs.toFloat() / it).coerceIn(0f, 1f) } ?: 0f
     Column(Modifier.fillMaxWidth()) {
