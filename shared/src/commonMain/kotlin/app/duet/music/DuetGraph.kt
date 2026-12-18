@@ -65,9 +65,6 @@ class DuetGraph(
         skip = { t -> sources[t.sourceId]?.manifest?.capabilities?.contains(app.duet.music.extension.Capability.LiveRadio) == true },
         serviceName = { t -> sources[t.sourceId]?.manifest?.name },
     )
-    /** Styles people share (Settings > Appearance > Shared styles). */
-    val shop = app.duet.music.shop.ThemeShop(http, settings, mainScope,
-        canShare = { sources[YouTubeMusicProvider.ID]?.account?.signedIn?.value == true })
     /** Duet's own playlists: Spotify and YouTube Music songs together. */
 
     /** Opens the system share sheet with some text; set by the platform. */

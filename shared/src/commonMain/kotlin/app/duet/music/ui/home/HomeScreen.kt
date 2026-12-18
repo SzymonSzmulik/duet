@@ -189,7 +189,10 @@ fun HomeScreen(
         // Your mixes: your own playlists when you have some, otherwise endless mixes seeded by what you played.
         if (ui.showRadio && (ui.mixes.isNotEmpty() || ui.radioSeeds.isNotEmpty())) Shelf("Your mixes", onSeeAll?.let { { it("Your mixes") } }) {
             if (ui.mixes.isNotEmpty()) items(ui.mixes, key = { "mix-" + it.key }) { m ->
-                Card(m.artworkUrl, m.title, m.subtitle, round = false, size = cardSize(), seed = "mix-" + m.key, sourceIds = m.sourceIds, onClick = m.onClick)
+                Card(
+                    m.artworkUrl, m.title, m.subtitle.removePrefix("Playlist · "), round = false, size = cardSize(),
+                    seed = "mix-" + m.key, sourceIds = m.sourceIds, onClick = m.onClick,
+                )
             } else items(ui.radioSeeds, key = { "radio-" + it.key }) { seed -> MixCard(seed, ui.mixCounts[seed.key]) { onStartRadio(seed) } }
         }
 
@@ -229,7 +232,7 @@ fun HomeScreen(
                 val kind = entry.substringBefore('|')
                 val value = entry.substringAfter('|').trim()
                 Row(
-                    Modifier.size(width = 200.dp, height = 64.dp).clip(duetShape(12)).background(DuetColors.Surface).padding(horizontal = 14.dp),
+                    Modifier.size(width = 200.dp, height = 64.dp).clip(duetShape(19)).background(DuetColors.Surface).padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
@@ -265,12 +268,12 @@ fun HomeScreen(
 @Composable
 private fun ResumeCard(t: Track, positionMs: Long, side: Dp, onPlay: () -> Unit) {
     Row(
-        Modifier.padding(horizontal = side).fillMaxWidth().clip(duetShape(12)).background(DuetColors.Surface)
-            .pressScale().trackClick(t, onPlay).padding(end = 12.dp),
+        Modifier.padding(horizontal = side).fillMaxWidth().clip(duetShape(19)).background(DuetColors.Surface)
+            .pressScale().trackClick(t, onPlay).padding(11.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(13.dp),
     ) {
-        Artwork(t.artworkUrl, seed = t.key, size = 64, radius = 12)
+        Artwork(t.artworkUrl, seed = t.key, size = 58, radius = 11)
         Column(Modifier.weight(1f)) {
             // The design's kicker: 10 px, letter-spaced and in capitals, over the song's name.
             Text(
@@ -278,7 +281,7 @@ private fun ResumeCard(t: Track, positionMs: Long, side: Dp, onPlay: () -> Unit)
                 style = DuetType.RowSub.copy(fontSize = 10.sp, letterSpacing = 0.9.sp, fontWeight = FontWeight.SemiBold),
                 color = DuetColors.TextDim, maxLines = 1,
             )
-            Text(t.title, style = DuetType.RowTitle.copy(fontSize = 15.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(t.title, style = DuetType.RowTitle.copy(fontSize = 16.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 listOfNotNull(
                     t.artist.takeIf { it.isNotBlank() },

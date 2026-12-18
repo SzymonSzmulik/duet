@@ -187,10 +187,10 @@ internal fun StudioPlayer(
                 app.duet.music.ui.theme.CoverPosition.Bottom -> Alignment.BottomCenter
             }) {
                 val side = if (desktop) minOf(maxWidth, maxHeight) * style.coverSize.coerceIn(0.5f, 1f) else minOf(304.dp * style.coverSize.coerceIn(0.5f, 1f), maxWidth, maxHeight)
-                val shape = RoundedCornerShape(24.dp)
+                val shape = RoundedCornerShape(20.dp)
                 val playingNow = state.status == PlaybackStatus.Playing
                 val breathAnim = androidx.compose.animation.core.rememberInfiniteTransition(label = "cover").animateFloat(
-                    1f, 1.04f,
+                    1.008f, 1.026f,
                     androidx.compose.animation.core.infiniteRepeatable(
                         androidx.compose.animation.core.tween(1500, easing = androidx.compose.animation.core.FastOutSlowInEasing),
                         androidx.compose.animation.core.RepeatMode.Reverse,
@@ -199,7 +199,7 @@ internal fun StudioPlayer(
                 )
                 val breath = breathAnim.value
                 Box(
-                    Modifier.size(side).graphicsLayer { val k = if (playingNow) breath else 1f; scaleX = k; scaleY = k; rotationZ = if (playingNow) (breath - 1f) * 90f else 0f }.shadow(style.coverShadow.dp.dp, shape, ambientColor = Color.Black, spotColor = Color.Black).clip(shape).background(art),
+                    Modifier.size(side).graphicsLayer { val k = if (playingNow) breath else 1f; scaleX = k; scaleY = k }.shadow(style.coverShadow.dp.dp, shape, ambientColor = Color.Black, spotColor = Color.Black).clip(shape).background(art),
                     contentAlignment = Alignment.Center,
                 ) {
                     androidx.compose.animation.Crossfade(track.artworkUrl, animationSpec = androidx.compose.animation.core.tween(450), label = "cover") { url ->
@@ -443,7 +443,7 @@ private fun SeekBar(state: PlayerState, trackDurationMs: Long?, onSeek: (Long) -
                         x += step
                     }
                 } else {
-                    val h = if (style.seek == app.duet.music.ui.theme.SeekStyle.Line) 3.dp else 8.dp
+                    val h = if (style.seek == app.duet.music.ui.theme.SeekStyle.Line) 3.dp else 5.dp
                     Box(Modifier.fillMaxWidth().height(h).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = 0.2f))) {
                         Box(Modifier.fillMaxWidth(s.value.coerceIn(0f, 1f)).height(h).clip(RoundedCornerShape(3.dp)).background(played))
                     }

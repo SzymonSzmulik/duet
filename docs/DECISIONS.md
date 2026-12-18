@@ -613,3 +613,9 @@ One station per artist among the last songs played ("<Artist> Radio, Based on <s
 - Settings main page gains a Style row ("Default" for the stock look) with Edit opening the style editor; Appearance keeps style chips, Add, Edit, Rename and Delete.
 - Polish: Library placeholder tiles and playlist/collection chips lose their outlines (surface fill instead); row icons 20 dp; "Collection" kicker only on local library collection pages.
 - Skipped: custom Home boxes/upload and playlist migration UI.
+
+### D82. UI restart: one fixed Default look, no customisation (2026-12-18)
+- The owner rejected the customisable UI and asked for a restart on the new HTML prototype (`design/duet-new-ui/index.html`, Default dark look only). All custom looks are removed: custom style model/editor/preview, theme shop, style CSS export, highlight picker, light/theme toggle, style templates and the appearance settings page.
+- `ui/theme/Theme.kt` now has one `DefaultStyle` built from the HTML's tokens: ground `#111114`, surface `#18181D`, raised `#222228`, white 9% hairline, text `#F2F2F4`, dim `#A4A4AE`, highlight `#ECECEF`, 19 px corners, 1.05 text scale, Satoshi, flat ground. The old style enum branches remain only where screens still reference them; they are never user-selectable.
+- Screens keep the existing engine wiring; Home resume/mixes, Now Playing cover/seek and Settings profile were aligned with the HTML. Visual screenshots renamed `cinematic-*`; obsolete custom-style tests and shop wiring deleted.
+- Figma file for the design: https://www.figma.com/design/WwzXZtLkb2ag5pjApAn1Jb (Home imported; further MCP calls blocked by the Starter plan limit).

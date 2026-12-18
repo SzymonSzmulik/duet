@@ -11,88 +11,6 @@ import kotlinx.coroutines.flow.asStateFlow
  * extensions never read each other's values (SPEC §3b).
  */
 class AppSettings(private val store: Settings = Settings()) {
-    private val _accent = MutableStateFlow(store.getLong(KEY_ACCENT, DEFAULT_ACCENT))
-    /** Accent color (ARGB), one of [ACCENTS]. */
-    val accent: StateFlow<Long> = _accent.asStateFlow()
-
-    fun setAccent(argb: Long) {
-        store.putLong(KEY_ACCENT, argb)
-        _accent.value = argb
-    }
-
-    private val _style = MutableStateFlow(store.getString(KEY_STYLE, "paper"))
-    /** Look of the whole app, a style id (see ui.theme.DuetStyles). */
-    val style: StateFlow<String> = _style.asStateFlow()
-
-    fun setStyle(id: String) {
-        store.putString(KEY_STYLE, id)
-        _style.value = id
-    }
-
-    private val _lightMode = MutableStateFlow(store.getBoolean(KEY_LIGHT_MODE, false))
-    /** Every style comes in dark and light; true shows the light one. */
-    val lightMode: StateFlow<Boolean> = _lightMode.asStateFlow()
-
-    fun setLightMode(on: Boolean) {
-        store.putBoolean(KEY_LIGHT_MODE, on)
-        _lightMode.value = on
-    }
-
-    private val _customLooks = MutableStateFlow(CustomLook.decodeAll(store.getString(KEY_CUSTOM_LOOKS, "")))
-    /** Styles people made in the style editor, newest last. */
-    val customLooks: StateFlow<List<CustomLook>> = _customLooks.asStateFlow()
-
-    /** Adds [look], or replaces the one with its id. */
-    fun saveCustomLook(look: CustomLook) {
-        val list = _customLooks.value.filter { it.id != look.id } + look
-        store.putString(KEY_CUSTOM_LOOKS, CustomLook.encodeAll(list))
-        _customLooks.value = list
-    }
-
-    /** Deletes a custom style; if it was in use, the default style comes back. */
-    fun deleteCustomLook(id: String) {
-        val list = _customLooks.value.filter { it.id != id }
-        store.putString(KEY_CUSTOM_LOOKS, CustomLook.encodeAll(list))
-        _customLooks.value = list
-        if (_style.value == id) setStyle(DEFAULT_STYLE)
-    }
-
-    private val _shopName = MutableStateFlow(store.getString(KEY_SHOP_NAME, ""))
-    /** The username this phone shares styles under; blank until chosen. */
-    val shopName: StateFlow<String> = _shopName.asStateFlow()
-
-    fun setShopName(name: String) {
-        store.putString(KEY_SHOP_NAME, name)
-        _shopName.value = name
-    }
-
-    /**
-     * This phone's secret for the shared-styles server: proves the username is ours. Made once, kept on the phone.
-     * shortcut: kotlin.random isn't a secure generator; fine while the key only guards deleting shared styles,
-     * use a platform SecureRandom if it ever guards more.
-     */
-    val shopKey: String get() = store.getString(KEY_SHOP_KEY, "").ifBlank {
-        val chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
-        (1..40).map { chars[kotlin.random.Random.nextInt(chars.length)] }.joinToString("").also { store.putString(KEY_SHOP_KEY, it) }
-    }
-
-    /** Switches to a style with its own highlight colour. */
-    fun chooseStyle(id: String, accent: Long) {
-        setStyle(id)
-        setAccent(accent)
-    }
-
-    /**
-     * Once per redesign: puts everyone on [styleId] with its own [accent] (old style ids and
-     * highlight colours from earlier versions would otherwise mix with the new look).
-     */
-    fun resetLookOnce(version: Int, styleId: String, accent: Long) {
-        if (store.getInt(KEY_LOOK_VERSION, 0) >= version) return
-        setStyle(styleId)
-        setAccent(accent)
-        store.putInt(KEY_LOOK_VERSION, version)
-    }
-
     private val _tutorialVersion = MutableStateFlow(store.getInt(KEY_TUTORIAL_VERSION, 0))
     /** The interactive tutorial version this person finished; below [TUTORIAL_VERSION] it shows once more. */
     val tutorialVersion: StateFlow<Int> = _tutorialVersion.asStateFlow()
@@ -187,20 +105,7 @@ class AppSettings(private val store: Settings = Settings()) {
     fun forExtension(extensionId: String) = ExtensionSettings(store, "ext.$extensionId.")
 
     companion object {
-        /** Accent choices (Settings > Look); the first is the default. */
-        val ACCENTS = listOf(0xFFFF4E6AL, 0xFF8F7BFFL, 0xFFFFB84DL, 0xFF5EE0D0L)
-        /** The default style's (Cinematic) own accent: gold. */
-        const val DEFAULT_ACCENT = 0xFFECECEFL
-        private const val KEY_ACCENT = "app.accent"
         private const val KEY_LISTENBRAINZ = "scrobble.listenbrainz.token"
-        const val KEY_STYLE = "app.style"
-        private const val KEY_CUSTOM_LOOKS = "app.customLooks"
-        private const val KEY_LIGHT_MODE = "app.lightMode"
-        private const val KEY_SHOP_NAME = "shop.username"
-        private const val KEY_SHOP_KEY = "shop.key"
-        /** The first built-in style (ui.theme.DuetStyles). */
-        const val DEFAULT_STYLE = "paper"
-        private const val KEY_LOOK_VERSION = "app.lookVersion"
         private const val KEY_GUIDE_HIDDEN = "app.guideHidden"
         private const val KEY_TUTORIAL_VERSION = "ui.tutorialVersion"
         /** Bump to show the interactive tutorial once more to everyone. */
@@ -210,7 +115,6 @@ class AppSettings(private val store: Settings = Settings()) {
         private const val KEY_CROSSFADE = "play.crossfadeSeconds"
     }
 }
-
 /** Home's own sections (service shelves are listed by their titles). */
 enum class HomeSection(val id: String, val title: String) {
     Resume("resume", "Resume card"),

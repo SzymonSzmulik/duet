@@ -21,7 +21,7 @@ class WebLoginActivity : ComponentActivity() {
         host.useContext(this)
         host.onSignedIn = { finish() }
 
-        val accent = (application as DuetApplication).graph.settings.accent.value
+        val accent = 0xFFECECEFL
         setContentView(webLoginView(this, host.serviceName, accent, web, host.pageLoading, onCancel = ::finish))
         host.pendingUrl?.let { url ->
             host.pageLoading.value = true

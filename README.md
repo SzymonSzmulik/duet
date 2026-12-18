@@ -46,21 +46,15 @@ Your Spotify library, playlists and likes work, and you can search Spotify signe
 <p align="center">
   <img src="docs/screenshots/tab-home.png" alt="Home" width="230">
   <img src="docs/screenshots/now-playing.png" alt="Now playing" width="230">
-  <img src="docs/screenshots/style-nothing-home.png" alt="The Nothing style" width="230">
+  <img src="docs/screenshots/cinematic-home.png" alt="Home, Default look" width="230">
 </p>
 
-## Make it yours
+## Look and feel
 
-Nothing about how Duet looks is fixed.
-
-- **Styles.** Seven built-in looks (Studio, Nothing, Airy, Shelf, Night, Mono, Glass), each in dark and light. The style editor changes everything you can see: background and its effect, fonts, corner roundness, the size and spacing of cards, the now-playing bar, the player, the tab bar and more, with a live preview of the real screens.
-- **Your own highlight colour** on top of any style, per person.
-- **CSS themes.** Copy any style out as CSS, edit it by hand or hand it to an AI with the built-in prompt, and paste it back in.
-- **Shared styles.** Share a style you made, try other people's. Phone styles and computer styles stay separate, because the layouts differ.
+Duet has one fixed look: the Default dark theme from the new prototype. It uses Material 3 surfaces, Satoshi type and a neutral white highlight. There is no style editor, theme shop, custom look or highlight picker.
 
 <p align="center">
-  <img src="docs/screenshots/style-editor.png" alt="The style editor" width="260">
-  <img src="docs/screenshots/style-airy-home.png" alt="The Airy style" width="260">
+  <img src="docs/screenshots/cinematic-settings.png" alt="Settings, Default look" width="260">
 </p>
 
 ## Build it
@@ -68,7 +62,7 @@ Nothing about how Duet looks is fixed.
 Duet is Kotlin Multiplatform with Compose Multiplatform: one shared app, a phone shell and a computer shell.
 
 ```
-shared/        the app: screens, players' interface, sources (Spotify, YouTube Music, radio), styles
+shared/        the app: screens, players' interface, sources (Spotify, YouTube Music, radio), fixed theme
 androidApp/    the Android shell: ExoPlayer, Android Auto, widget, in-app updates
 desktopApp/    the Mac and Windows shell: a window, JavaFX audio
 docs/          the spec, decisions, release steps, desktop notes

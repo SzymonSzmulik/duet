@@ -58,7 +58,7 @@ import app.duet.music.ui.theme.duetShape
 import app.duet.music.ui.theme.DuetType
 
 /** The screen behind each step of the interactive tour. */
-enum class TutorialTarget { Home, Search, Library, Player, Like, Playlist, Settings, ErrorCodes, StyleEditor }
+enum class TutorialTarget { Home, Search, Library, Player, Like, Playlist, Settings, ErrorCodes }
 
 /** The spotlight hole for a tour step, as fractions of the screen (0..1). */
 data class Spotlight(val x: Float, val y: Float, val w: Float, val h: Float)
@@ -112,11 +112,6 @@ fun tutorialSteps(hasTrack: Boolean): List<TutorialStep> = listOf(
         "Errors pop out with a code",
         "Errors slide in at the top with a code. Look up what it means here in Settings > Error codes.",
         TutorialTarget.ErrorCodes, Spotlight(0.05f, 0.14f, 0.90f, 0.42f),
-    ),
-    TutorialStep(
-        "Make it yours",
-        "Every control on the right changes the preview live and shows where it went. Your setup is saved on this device.",
-        TutorialTarget.StyleEditor, Spotlight(0.05f, 0.13f, 0.90f, 0.45f),
     ),
 )
 

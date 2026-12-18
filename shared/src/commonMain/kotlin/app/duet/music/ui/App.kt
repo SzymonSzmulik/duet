@@ -91,10 +91,6 @@ sealed interface Page {
     data object Sound : Page
     data object Car : Page
     data class Source(val id: String) : Page
-    /** The guided style editor; [editId] is a custom style to change, null for a new one. */
-    data class StyleEditor(val editId: String?) : Page
-    data object ThemeShop : Page
-    data class SharedStyle(val id: String) : Page
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -104,15 +100,9 @@ sealed interface Page {
  * bottom (computers); everything in between, the screens and pages, is the same.
  */
 fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> = emptyList(), desktop: Boolean = false, commands: app.duet.music.ui.desktop.AppCommands? = null, intro: Boolean = true, initialTutorialStep: Int = 0) {
-    // v0.21: the owner's Look Studio look replaces Marquee (D63); move everyone on it once, with its white highlight.
-    androidx.compose.runtime.remember { app.duet.music.ui.theme.styleById("paper").let { graph.settings.resetLookOnce(6, it.id, it.accent) } }
-    val accent by graph.settings.accent.collectAsState()
-    val customLooks by graph.settings.customLooks.collectAsState()
-    val styleId by graph.settings.style.collectAsState()
-    val lightMode by graph.settings.lightMode.collectAsState()
-    val style = remember(styleId, customLooks, lightMode) {
-        app.duet.music.ui.theme.styleById(styleId, customLooks).let { if (lightMode) it.light() else it }
-    }
+    // Fixed Material 3 cinematic look: no themes, no style editor, no custom looks (D82).
+    val style = app.duet.music.ui.theme.DefaultStyle
+    val accent = style.accent
     val menuTrack = remember { mutableStateOf<Track?>(null) }
     DuetTheme(accent = Color(accent), style = style) {
       // The UI follows the window: a small window gets a small UI (60%), a big or ultrawide one a larger one (up to 120%).
@@ -232,7 +222,6 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
                 }
                 app.duet.music.ui.components.TutorialTarget.Settings -> pages += Page.Settings
                 app.duet.music.ui.components.TutorialTarget.ErrorCodes -> pages += Page.ErrorCodes
-                app.duet.music.ui.components.TutorialTarget.StyleEditor -> pages += Page.StyleEditor(null)
             }
         }
 
@@ -596,19 +585,10 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
                           downloads = graph.downloads,
                           playing = player.status == PlaybackStatus.Playing, onAddToQueue = graph.player::addToQueue)
                       Page.Lyrics -> app.duet.music.ui.theme.OnArtTheme { LyricsScreen(player, graph.lyrics, graph.player, onClose = close) }
-                      Page.ThemeShop -> app.duet.music.ui.settings.ThemeShopScreen(graph.shop, onBack = close,
-                          onSignIn = { pages += Page.Source(app.duet.music.sources.ytmusic.YouTubeMusicProvider.ID) },
-                          onOpen = { pages += Page.SharedStyle(it.id) })
-                      is Page.SharedStyle -> app.duet.music.ui.settings.SharedStyleScreen(graph.shop, page.id, onBack = close, onTried = close)
-                      is Page.StyleEditor -> app.duet.music.ui.settings.StyleEditor(
-                          graph.settings, graph.settings.customLooks.value.firstOrNull { it.id == page.editId }, onClose = close,
-                      )
                       Page.ErrorCodes -> app.duet.music.ui.settings.ErrorCodesScreen(onBack = close)
                       Page.Settings, is Page.SettingsGroup -> SettingsScreen(
                           graph.settings, graph.sources, graph.appVersion,
-                          onEditStyle = { pages += Page.StyleEditor(it) },
                           onOpenErrorCodes = { pages += Page.ErrorCodes },
-                          shop = graph.shop, onOpenShop = { pages += Page.ThemeShop },
                           group = (page as? Page.SettingsGroup)?.group,
                           onOpenGroup = { pages += Page.SettingsGroup(it) },
                           onBack = close, onOpenSource = { pages += Page.Source(it) },

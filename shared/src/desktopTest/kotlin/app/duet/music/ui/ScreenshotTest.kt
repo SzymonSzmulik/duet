@@ -172,27 +172,6 @@ class ScreenshotTest {
             render("search-results-playing") { App(graph, intro = false, initialTab = Tab.Search) }
             render("now-playing") { App(graph, intro = false, initialPages = listOf(Page.NowPlaying)) }
 
-            graph.settings.setAccent(AppSettings.ACCENTS[1])
-            render("now-playing-violet") { App(graph, intro = false, initialPages = listOf(Page.NowPlaying)) }
-
-            // Every style, Home and Now Playing.
-            app.duet.music.ui.theme.DuetStyles.forEach { st ->
-                graph.settings.chooseStyle(st.id, st.accent)
-                render("style-${st.id}-home") { App(graph, intro = false, initialTab = Tab.Home) }
-                render("style-${st.id}-player") { App(graph, intro = false, initialPages = listOf(Page.NowPlaying)) }
-            }
-            graph.settings.setLightMode(true)
-            graph.settings.chooseStyle("nothing", app.duet.music.ui.theme.styleById("nothing").accent)
-            render("style-nothing-light-home") { App(graph, intro = false, initialTab = Tab.Home) }
-            graph.settings.setLightMode(false)
-            // A highlight colour of your own reaches the glow, tabs and play button.
-            graph.settings.setAccent(0xFF38BDF8)
-            render("style-nothing-blue-home") { App(graph, intro = false, initialTab = Tab.Home) }
-            render("style-nothing-blue-player") { App(graph, intro = false, initialPages = listOf(Page.NowPlaying)) }
-            render("appearance") { App(graph, intro = false, initialPages = listOf(Page.Settings, Page.SettingsGroup(app.duet.music.ui.settings.SettingsGroup.Appearance))) }
-            // Every screen in the real app with the default Paper style (phone).
-            graph.settings.chooseStyle("paper", app.duet.music.ui.theme.styleById("paper").accent)
-            graph.settings.setLightMode(false)
             // Songs from both services in one list, so rows, covers and the split source dot all show.
             val songs = kotlinx.coroutines.runBlocking { yt.search("") + sp.search("") }
             graph.player.playAll(songs, 0)
@@ -229,28 +208,28 @@ class ScreenshotTest {
             downloads.saved.value = spSeven.take(2)
             cache.cachedKeys.value = songs.take(3).map { it.key }.toSet()
             val coll = app.duet.music.domain.Collection(ytId, "album-1", app.duet.music.domain.SearchKind.Albums, "Night Market", "Koi & Co.", null)
-            render("paper-home") { App(graph, intro = false, initialTab = Tab.Home) }
-            render("paper-search") { App(graph, intro = false, initialTab = Tab.Search) }
-            render("paper-library") { App(graph, intro = false, initialTab = Tab.Library) }
-            render("paper-radio") { App(graph, intro = false, initialTab = Tab.Radio) }
-            render("paper-player") { App(graph, intro = false, initialPages = listOf(Page.NowPlaying)) }
-            render("paper-lyrics") { App(graph, intro = false, initialPages = listOf(Page.Lyrics)) }
-            render("paper-playlist") { App(graph, intro = false, initialPages = listOf(Page.PlaylistPage(pl.id))) }
-            render("paper-liked") { App(graph, intro = false, initialPages = listOf(Page.Liked)) }
-            render("paper-history") { App(graph, intro = false, initialPages = listOf(Page.History)) }
-            render("paper-stats") { App(graph, intro = false, initialPages = listOf(Page.Stats)) }
-            render("paper-downloads") { App(graph, intro = false, initialPages = listOf(Page.LocalPage(false))) }
-            render("paper-cache") { App(graph, intro = false, initialPages = listOf(Page.LocalPage(true))) }
-            render("paper-collection") { App(graph, intro = false, initialPages = listOf(Page.CollectionPage(coll))) }
-            render("paper-car") { App(graph, intro = false, initialPages = listOf(Page.Car)) }
-            render("paper-sound") { App(graph, intro = false, initialPages = listOf(Page.Sound)) }
-            render("paper-settings") { App(graph, intro = false, initialPages = listOf(Page.Settings)) }
+            render("cinematic-home") { App(graph, intro = false, initialTab = Tab.Home) }
+            render("cinematic-search") { App(graph, intro = false, initialTab = Tab.Search) }
+            render("cinematic-library") { App(graph, intro = false, initialTab = Tab.Library) }
+            render("cinematic-radio") { App(graph, intro = false, initialTab = Tab.Radio) }
+            render("cinematic-player") { App(graph, intro = false, initialPages = listOf(Page.NowPlaying)) }
+            render("cinematic-lyrics") { App(graph, intro = false, initialPages = listOf(Page.Lyrics)) }
+            render("cinematic-playlist") { App(graph, intro = false, initialPages = listOf(Page.PlaylistPage(pl.id))) }
+            render("cinematic-liked") { App(graph, intro = false, initialPages = listOf(Page.Liked)) }
+            render("cinematic-history") { App(graph, intro = false, initialPages = listOf(Page.History)) }
+            render("cinematic-stats") { App(graph, intro = false, initialPages = listOf(Page.Stats)) }
+            render("cinematic-downloads") { App(graph, intro = false, initialPages = listOf(Page.LocalPage(false))) }
+            render("cinematic-cache") { App(graph, intro = false, initialPages = listOf(Page.LocalPage(true))) }
+            render("cinematic-collection") { App(graph, intro = false, initialPages = listOf(Page.CollectionPage(coll))) }
+            render("cinematic-car") { App(graph, intro = false, initialPages = listOf(Page.Car)) }
+            render("cinematic-sound") { App(graph, intro = false, initialPages = listOf(Page.Sound)) }
+            render("cinematic-settings") { App(graph, intro = false, initialPages = listOf(Page.Settings)) }
             app.duet.music.ui.settings.SettingsGroup.entries.forEach { g ->
-                render("paper-settings-${g.name.lowercase()}") { App(graph, intro = false, initialPages = listOf(Page.Settings, Page.SettingsGroup(g))) }
+                render("cinematic-settings-${g.name.lowercase()}") { App(graph, intro = false, initialPages = listOf(Page.Settings, Page.SettingsGroup(g))) }
             }
-            render("paper-source") { App(graph, intro = false, initialPages = listOf(Page.Settings, Page.Source(ytId))) }
-            render("paper-error-codes") { App(graph, intro = false, initialPages = listOf(Page.ErrorCodes)) }
-            render("paper-error-alert") {
+            render("cinematic-source") { App(graph, intro = false, initialPages = listOf(Page.Settings, Page.Source(ytId))) }
+            render("cinematic-error-codes") { App(graph, intro = false, initialPages = listOf(Page.ErrorCodes)) }
+            render("cinematic-error-alert") {
                 app.duet.music.ui.theme.DuetTheme {
                     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(app.duet.music.ui.theme.DuetColors.Ground)) {
                         app.duet.music.ui.components.ErrorAlertHost(
@@ -260,52 +239,34 @@ class ScreenshotTest {
                     }
                 }
             }
-            render("paper-style-editor") { App(graph, intro = false, initialPages = listOf(Page.StyleEditor(null))) }
-            render("paper-theme-shop") { App(graph, intro = false, initialPages = listOf(Page.ThemeShop)) }
-            render("paper-loading") { app.duet.music.ui.theme.DuetTheme { app.duet.music.ui.components.LoadingScreen() } }
-            render("paper-like-sheet") {
+            render("cinematic-loading") { app.duet.music.ui.theme.DuetTheme { app.duet.music.ui.components.LoadingScreen() } }
+            render("cinematic-like-sheet") {
                 app.duet.music.ui.theme.DuetTheme { app.duet.music.ui.components.LikeSheet(songs.first(), "YouTube Music", true, {}, {}) }
             }
-            graph.settings.setLightMode(true)
-            render("paper-light-home") { App(graph, intro = false, initialTab = Tab.Home) }
-            render("paper-light-settings") { App(graph, intro = false, initialPages = listOf(Page.Settings)) }
-            graph.settings.setLightMode(false)
             // New users see the interactive tutorial; a bumped version shows it once more.
             graph.settings.replayTutorial()
-            render("paper-tutorial") { App(graph, intro = false, initialPages = emptyList()) }
-            render("paper-tutorial-playlist") { App(graph, intro = false, initialTutorialStep = 3) }
-            render("paper-tutorial-like") { App(graph, intro = false, initialTutorialStep = 5) }
-            render("paper-tutorial-style") { App(graph, intro = false, initialTutorialStep = 8) }
+            render("cinematic-tutorial") { App(graph, intro = false, initialPages = emptyList()) }
+            render("cinematic-tutorial-playlist") { App(graph, intro = false, initialTutorialStep = 3) }
+            render("cinematic-tutorial-like") { App(graph, intro = false, initialTutorialStep = 5) }
             graph.settings.finishTutorial()
 
             // The desktop layout: sidebar and player bar around the same screens, in a 1180x760 window.
-            graph.settings.chooseStyle("paper", app.duet.music.ui.theme.styleById("paper").accent)
-            graph.settings.setLightMode(false)
             render("desktop-home", width = 2360, height = 1520) { App(graph, intro = false, initialTab = Tab.Home, desktop = true) }
-            render("desktop-style-editor", width = 2360, height = 1520) { App(graph, intro = false, initialPages = listOf(Page.StyleEditor(null)), desktop = true) }
             render("desktop-search", width = 2360, height = 1520) { App(graph, intro = false, initialTab = Tab.Search, desktop = true) }
             render("desktop-library", width = 2360, height = 1520) { App(graph, intro = false, initialTab = Tab.Library, desktop = true) }
             render("desktop-radio", width = 2360, height = 1520) { App(graph, intro = false, initialTab = Tab.Radio, desktop = true) }
             render("desktop-settings", width = 2360, height = 1520) { App(graph, intro = false, initialPages = listOf(Page.Settings), desktop = true) }
             render("desktop-player", width = 2360, height = 1520) { App(graph, intro = false, initialTab = Tab.Home, initialPages = listOf(Page.NowPlaying), desktop = true) }
-            render("paper-desktop-home") { App(graph, intro = false, initialTab = Tab.Home, desktop = true) }
-            render("paper-desktop-search") { App(graph, intro = false, initialTab = Tab.Search, desktop = true) }
-            render("paper-desktop-library") { App(graph, intro = false, initialTab = Tab.Library, desktop = true) }
-            render("paper-desktop-radio") { App(graph, intro = false, initialTab = Tab.Radio, desktop = true) }
-            render("paper-desktop-player") { App(graph, intro = false, initialPages = listOf(Page.NowPlaying), desktop = true) }
-            render("paper-desktop-playlist") { App(graph, intro = false, initialPages = listOf(Page.PlaylistPage(pl.id)), desktop = true) }
-            render("paper-desktop-settings") { App(graph, intro = false, initialPages = listOf(Page.Settings), desktop = true) }
-            render("paper-desktop-appearance") { App(graph, intro = false, initialPages = listOf(Page.Settings, Page.SettingsGroup(app.duet.music.ui.settings.SettingsGroup.Appearance)), desktop = true) }
-            render("paper-desktop-style-editor") { App(graph, intro = false, initialPages = listOf(Page.StyleEditor(null)), desktop = true) }
+            render("cinematic-desktop-home") { App(graph, intro = false, initialTab = Tab.Home, desktop = true) }
+            render("cinematic-desktop-search") { App(graph, intro = false, initialTab = Tab.Search, desktop = true) }
+            render("cinematic-desktop-library") { App(graph, intro = false, initialTab = Tab.Library, desktop = true) }
+            render("cinematic-desktop-radio") { App(graph, intro = false, initialTab = Tab.Radio, desktop = true) }
+            render("cinematic-desktop-player") { App(graph, intro = false, initialPages = listOf(Page.NowPlaying), desktop = true) }
+            render("cinematic-desktop-playlist") { App(graph, intro = false, initialPages = listOf(Page.PlaylistPage(pl.id)), desktop = true) }
+            render("cinematic-desktop-settings") { App(graph, intro = false, initialPages = listOf(Page.Settings), desktop = true) }
             // An ultrawide monitor (3440x1440 points).
             render("desktop-player-ultrawide", width = 3440, height = 1440) { App(graph, intro = false, initialTab = Tab.Home, initialPages = listOf(Page.NowPlaying), desktop = true) }
             render("desktop-home-ultrawide", width = 3440, height = 1440) { App(graph, intro = false, initialTab = Tab.Home, desktop = true) }
-            render("style-editor") { App(graph, intro = false, initialPages = listOf(Page.StyleEditor(null))) }
-            // Templates and a shared style's page (fake list, no network).
-            listOf("shelf", "night", "mono", "glass").forEach { id ->
-                graph.settings.chooseStyle(id, app.duet.music.ui.theme.styleById(id).accent)
-                render("template-$id-home") { App(graph, intro = false, initialTab = Tab.Home) }
-            }
         } finally {
             scope.cancel()
         }
