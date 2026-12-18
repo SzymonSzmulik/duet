@@ -21,6 +21,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -40,15 +41,16 @@ fun SoundScreen(sound: SoundSettings, onBack: () -> Unit) {
         val viaYt by sound.spotifyViaYt.value.collectAsState()
         val ytAndRadio = if (viaYt) "Applies to all songs and radio" else "Applies to YouTube Music and radio, not Spotify"
         Header("Equalizer", ytAndRadio)
-        Toggle("Equalizer", sound.eqOn.value.collectAsState().value) { sound.eqOn.set(it) }
+        val eqOn by sound.eqOn.value.collectAsState()
+        Toggle("Equalizer", eqOn) { sound.eqOn.set(it) }
         val bands = sound.eqBands.map { it.value.collectAsState().value }
-        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp).alpha(if (eqOn) 1f else 0.38f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SoundSettings.EQ_PRESETS.forEach { (name, levels) ->
-                Chip(name, selected = bands == levels) { sound.eqOn.set(true); levels.forEachIndexed { i, l -> sound.eqBands[i].set(l) } }
+                Chip(name, selected = bands == levels, onClick = if (eqOn) ({ levels.forEachIndexed { i, l -> sound.eqBands[i].set(l) } }) else null)
             }
         }
         SoundSettings.EQ_LABELS.forEachIndexed { i, label ->
-            Level(label, bands[i] / 100f, -12f..12f, "dB") { sound.eqOn.set(true); sound.eqBands[i].set((it * 100).roundToInt()) }
+            Level(label, bands[i] / 100f, -12f..12f, "dB", enabled = eqOn) { sound.eqBands[i].set((it * 100).roundToInt()) }
         }
 
         Header("Effects", ytAndRadio)
@@ -116,19 +118,22 @@ private fun Toggle(title: String, on: Boolean, detail: String = "", onChange: (B
 
 @Composable
 private fun Level(
-    title: String, value: Float, range: ClosedFloatingPointRange<Float>, unit: String, steps: Int = 0, detail: String = "",
+    title: String, value: Float, range: ClosedFloatingPointRange<Float>, unit: String, steps: Int = 0, detail: String = "", enabled: Boolean = true,
     format: (Float) -> String = { v -> (if (v > 0 && range.start < 0) "+" else "") + (if (unit == "dB") "${(v * 10).roundToInt() / 10f}" else "${v.roundToInt()}") + " $unit" },
     onChange: (Float) -> Unit,
 ) {
-    Column(Modifier.padding(horizontal = 20.dp, vertical = 2.dp)) {
+    Column(Modifier.padding(horizontal = 20.dp, vertical = 2.dp).alpha(if (enabled) 1f else 0.38f)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, style = DuetType.RowTitle, modifier = Modifier.weight(1f))
             Text(format(value), style = DuetType.RowSub, color = DuetColors.TextDim)
         }
         if (detail.isNotEmpty()) Text(detail, style = DuetType.RowSub, color = DuetColors.TextDim)
         Slider(
-            value = value, onValueChange = onChange, valueRange = range, steps = steps,
-            colors = SliderDefaults.colors(thumbColor = DuetColors.Text, activeTrackColor = DuetColors.Accent, inactiveTrackColor = DuetColors.SurfaceRaised),
+            value = value, onValueChange = onChange, valueRange = range, steps = steps, enabled = enabled,
+            colors = SliderDefaults.colors(
+                thumbColor = DuetColors.Text, activeTrackColor = DuetColors.Accent, inactiveTrackColor = DuetColors.SurfaceRaised,
+                disabledThumbColor = DuetColors.Text, disabledActiveTrackColor = DuetColors.Accent, disabledInactiveTrackColor = DuetColors.SurfaceRaised,
+            ),
         )
     }
 }
