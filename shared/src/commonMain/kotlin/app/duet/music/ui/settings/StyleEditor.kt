@@ -169,6 +169,9 @@ fun StyleEditor(settings: AppSettings, editing: CustomLook?, onClose: () -> Unit
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     StepButton("Save as new style", filled = false) { saveAsNew() }
+                    if (editId != null && editId!!.startsWith(CustomLook.ID_PREFIX)) {
+                        StepButton("Delete style", filled = false) { settings.deleteCustomLook(editId!!); onClose() }
+                    }
                 }
                 if (status.isNotEmpty()) Text(status, style = DuetType.RowSub, color = DuetColors.Accent)
             }

@@ -44,6 +44,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.blur
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.horizontalScroll
 import app.duet.music.ui.components.pressScale
 import androidx.compose.ui.graphics.Brush
@@ -187,8 +188,18 @@ internal fun StudioPlayer(
             }) {
                 val side = if (desktop) minOf(maxWidth, maxHeight) * style.coverSize.coerceIn(0.5f, 1f) else minOf(304.dp * style.coverSize.coerceIn(0.5f, 1f), maxWidth, maxHeight)
                 val shape = RoundedCornerShape(24.dp)
+                val playingNow = state.status == PlaybackStatus.Playing
+                val breathAnim = androidx.compose.animation.core.rememberInfiniteTransition(label = "cover").animateFloat(
+                    1f, 1.04f,
+                    androidx.compose.animation.core.infiniteRepeatable(
+                        androidx.compose.animation.core.tween(1500, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                        androidx.compose.animation.core.RepeatMode.Reverse,
+                    ),
+                    label = "coverBreath",
+                )
+                val breath = breathAnim.value
                 Box(
-                    Modifier.size(side).shadow(style.coverShadow.dp.dp, shape, ambientColor = Color.Black, spotColor = Color.Black).clip(shape).background(art),
+                    Modifier.size(side).graphicsLayer { val k = if (playingNow) breath else 1f; scaleX = k; scaleY = k; rotationZ = if (playingNow) (breath - 1f) * 90f else 0f }.shadow(style.coverShadow.dp.dp, shape, ambientColor = Color.Black, spotColor = Color.Black).clip(shape).background(art),
                     contentAlignment = Alignment.Center,
                 ) {
                     androidx.compose.animation.Crossfade(track.artworkUrl, animationSpec = androidx.compose.animation.core.tween(450), label = "cover") { url ->

@@ -204,7 +204,7 @@ val DuetStyles = listOf(
         miniColor = MiniColor.Plain, miniPlayerTint = Color(0xEB222228),
         text = Color(0xFFF2F2F4), textDim = Color(0xFFA4A4AE), textDimOnTint = Color(0xFFB0B0BA),
         roundness = 1.05f, lookName = "Paper", font = StyleFont.Satoshi, titleFont = StyleFont.Satoshi,
-        textScale = 1.05f, songWash = 0f, bgEffect = BgEffect.Flat, accentEverywhere = true, home = HomeLayout.Tiles,
+        textScale = 1.16f, songWash = 0f, bgEffect = BgEffect.Flat, accentEverywhere = true, home = HomeLayout.Tiles,
         coverSize = 0.91f, play = PlayStyle.Filled, seek = SeekStyle.Bar, floatingTabs = true, tabLabels = true,
         playerBackground = PlayerBackground.Ground, titleCentred = false,
         // The mockup's mini player carries artwork, the song, a heart and play: no previous or next (D80).
