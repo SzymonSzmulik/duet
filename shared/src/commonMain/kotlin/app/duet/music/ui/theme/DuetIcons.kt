@@ -22,7 +22,11 @@ object DuetIcons {
     val HomeFilled = Home
     val SearchFilled = filled("Search", "M11 3a8 8 0 1 0 4.9 14.3l3.4 3.4a1.3 1.3 0 0 0 1.8-1.8l-3.4-3.4A8 8 0 0 0 11 3zm0 3.2a4.8 4.8 0 1 1 0 9.6 4.8 4.8 0 0 1 0-9.6z")
     val LibraryFilled = filled("Library", "M3 4h2.6v16H3zM7.8 4h2.6v16H7.8zM13.5 4.9l2.5-.7 4.2 15.5-2.5.7z")
-    val RadioFilled = filled("Radio", "M20 8H9.6l7.9-4.4-1.1-2L5.9 7.6A2.4 2.4 0 0 0 4 10v9.6A2.4 2.4 0 0 0 6.4 22h13.2a2.4 2.4 0 0 0 2.4-2.4V10.4A2.4 2.4 0 0 0 20 8zm-12.5 10a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5zM19 18h-6v-1.8h6zm0-3.4h-6v-1.8h6z")
+    // The standard broadcast mark: a transmitter dot, an arc over it and a signal cone below (design's Radio tab).
+    private const val BROADCAST =
+        "M12 2a2.2 2.2 0 1 1 0 4.4A2.2 2.2 0 0 1 12 2zm0 5.8c1.6 0 3 .7 4 1.9l-1.5 1.3A3.2 3.2 0 0 0 12 9.8" +
+            "c-1 0-1.9.4-2.5 1.2L8 9.7A5.3 5.3 0 0 1 12 7.8zm0 4.1c1 0 1.9.6 2.3 1.4L12 21l-2.3-7.7A2.6 2.6 0 0 1 12 11.9z"
+    val RadioFilled = filled("Radio", BROADCAST)
 
     val Add = stroked("Add", 2.2f, "M12 5v14M5 12h14")
     val Clear = stroked("Clear", 2.4f, "M6 6l12 12M18 6 6 18")
@@ -49,7 +53,7 @@ object DuetIcons {
     val Stats = stroked("Stats", 2.2f, "M5 20v-8M12 20V5M19 20v-5")
     val Sleep = stroked("Sleep timer", 2f, "M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z")
     val Car = stroked("Car mode", 2f, "M5 16V11l2-5h10l2 5v5", "M3 16h18v3H3z", "M7 19v2M17 19v2", "M5 11h14")
-    val Radio = stroked("Radio", 2f, "M4 9h16v11H4z", "M8 4l9 5", "M9 15a1.5 1.5 0 1 1-3 0a1.5 1.5 0 1 1 3 0", "M12 13h5M12 16h5")
+    val Radio = filled("Radio", BROADCAST)
     val Lyrics = stroked("Lyrics", 2f, "M4 5h16v11H9l-5 4z", "M8 9h8M8 12h5")
     val Download = stroked("Save", 2.2f, "M12 4v11M7 10l5 5 5-5", "M5 20h14")
     val Check = stroked("Saved", 2.4f, "m5 12 5 5 9-10")

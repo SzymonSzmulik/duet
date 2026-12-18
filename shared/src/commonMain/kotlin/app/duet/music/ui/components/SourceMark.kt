@@ -19,8 +19,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -53,9 +57,19 @@ object SourceMarks {
         else -> null
     }
 
-    /** The distinct music-service source ids in a list of songs, in a stable order. */
+    /**
+     * The distinct music-service source ids in a list of songs, in a stable order: YouTube Music first, so the
+     * split dot always reads red on the left and green on the right, as the design has it.
+     */
     fun of(tracks: List<Track>): List<String> =
-        tracks.map { it.sourceId }.distinct().filter { colorOf(it) != null }.sorted()
+        tracks.map { it.sourceId }.distinct().filter { colorOf(it) != null }.sortedBy { order(it) }
+
+    /** Where a service sits in the fixed left-to-right order of the split dot. */
+    fun order(sourceId: String): Int = when {
+        sourceId.endsWith("ytmusic") -> 0
+        sourceId.endsWith("spotify") -> 1
+        else -> 2
+    }
 }
 
 /**
@@ -64,7 +78,7 @@ object SourceMarks {
  */
 @Composable
 fun SourceDot(sourceIds: List<String>, size: Int = 8, modifier: Modifier = Modifier) {
-    val colors = sourceIds.mapNotNull { SourceMarks.colorOf(it) }.distinct()
+    val colors = sourceIds.sortedBy { SourceMarks.order(it) }.mapNotNull { SourceMarks.colorOf(it) }.distinct()
     if (colors.isEmpty()) return
     val names = sourceIds.mapNotNull { SourceMarks.nameOf(it) }.distinct()
     val label = if (names.size > 1) "On " + names.dropLast(1).joinToString(", ") + " and " + names.last() else "On " + names.first()
@@ -119,14 +133,16 @@ fun ServiceMark(sourceId: String, size: Int = 24, modifier: Modifier = Modifier)
 }
 
 /**
- * Four bars rising and falling: the mark on the row that is playing right now. Still bars when paused, so the
+ * Three bars rising and falling: the mark on the row that is playing right now. Still bars when paused, so the
  * row still reads as "this is the loaded song".
  */
 @Composable
-fun PlayingBars(playing: Boolean, color: Color = DuetColors.Accent, height: Int = 14, modifier: Modifier = Modifier) {
+fun PlayingBars(playing: Boolean, color: Color = DuetColors.Accent, height: Int = 11, modifier: Modifier = Modifier) {
     val transition = rememberInfiniteTransition(label = "eq")
-    val heights = listOf(0.45f, 1f, 0.7f, 0.9f).mapIndexed { i, peak ->
-        if (!playing) 0.35f else transition.animateFloat(
+    // Three bars at 5, 10 and 7 of 11 dp, as the design has them; paused they keep those heights instead of levelling off.
+    val peaks = listOf(0.45f, 1f, 0.64f)
+    val heights = peaks.mapIndexed { i, peak ->
+        if (!playing) peak * 0.8f else transition.animateFloat(
             initialValue = 0.25f,
             targetValue = peak,
             animationSpec = infiniteRepeatable(tween(420 + i * 130, easing = androidx.compose.animation.core.LinearEasing), RepeatMode.Reverse),
@@ -155,6 +171,68 @@ fun placeholderArt(seed: String): Brush {
     val top = hsl(hue.toFloat(), 0.28f, 0.30f)
     val bottom = hsl(((hue + 38) % 360).toFloat(), 0.30f, 0.14f)
     return Brush.linearGradient(listOf(top, bottom))
+}
+
+/**
+ * Abstract shapes over the [placeholderArt] wash: the mockup's stand-in covers are pictures, not flat washes, so
+ * two items never read as the same record. Which shapes, where and in what tint all come from the item's own id,
+ * so one id always draws the same picture.
+ */
+fun Modifier.placeholderShapes(seed: String): Modifier = this.drawBehind {
+    var h = 2166136261u.toInt()
+    for (c in seed) { h = (h xor c.code) * 16777619 }
+    // A small stable stream of numbers from that hash, so the picture never changes between frames.
+    var state = h
+    fun next(bound: Int): Int { state = state * 1664525 + 1013904223; return ((state ushr 8) % bound + bound) % bound }
+    val hue = next(360).toFloat()
+    val ink = hsl((hue + 150f) % 360f, 0.45f, 0.62f)
+    val pale = hsl((hue + 300f) % 360f, 0.40f, 0.74f)
+    val w = size.width
+    val d = size.minDimension
+    when (next(5)) {
+        // Two overlapping discs, one clipped by the edge.
+        0 -> {
+            drawCircle(ink.copy(alpha = 0.55f), radius = d * 0.34f, center = Offset(w * 0.30f, size.height * 0.34f))
+            drawCircle(pale.copy(alpha = 0.40f), radius = d * 0.26f, center = Offset(w * 0.72f, size.height * 0.68f))
+        }
+        // A wide diagonal band.
+        1 -> {
+            val band = Path().apply {
+                moveTo(0f, size.height * 0.74f); lineTo(w * 0.78f, 0f)
+                lineTo(w, size.height * 0.22f); lineTo(w * 0.16f, size.height)
+                close()
+            }
+            drawPath(band, ink.copy(alpha = 0.42f))
+            drawCircle(pale.copy(alpha = 0.45f), radius = d * 0.14f, center = Offset(w * 0.76f, size.height * 0.78f))
+        }
+        // A triangle rising out of the bottom edge.
+        2 -> {
+            val tri = Path().apply {
+                moveTo(w * 0.5f, size.height * 0.16f); lineTo(w * 1.02f, size.height)
+                lineTo(w * -0.02f, size.height); close()
+            }
+            drawPath(tri, ink.copy(alpha = 0.46f))
+            drawCircle(pale.copy(alpha = 0.5f), radius = d * 0.11f, center = Offset(w * 0.5f, size.height * 0.26f))
+        }
+        // Concentric rings, off centre.
+        3 -> {
+            val c = Offset(w * 0.62f, size.height * 0.40f)
+            listOf(0.42f to 0.30f, 0.30f to 0.42f, 0.17f to 0.58f).forEach { (r, a) ->
+                drawCircle(ink.copy(alpha = a), radius = d * r, center = c, style = Stroke(width = d * 0.055f))
+            }
+            drawCircle(pale.copy(alpha = 0.55f), radius = d * 0.07f, center = c)
+        }
+        // A stack of bars, as on a sleeve.
+        else -> {
+            listOf(0.18f to 0.78f, 0.40f to 0.46f, 0.62f to 0.64f, 0.84f to 0.32f).forEachIndexed { i, (y, len) ->
+                drawRect(
+                    if (i % 2 == 0) ink.copy(alpha = 0.40f) else pale.copy(alpha = 0.34f),
+                    topLeft = Offset(w * 0.10f, size.height * y - d * 0.045f),
+                    size = androidx.compose.ui.geometry.Size(w * len, d * 0.09f),
+                )
+            }
+        }
+    }
 }
 
 private fun hsl(h: Float, s: Float, l: Float): Color {

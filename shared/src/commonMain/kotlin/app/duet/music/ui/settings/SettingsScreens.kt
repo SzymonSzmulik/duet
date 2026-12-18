@@ -144,32 +144,51 @@ fun SettingsScreen(
     onOpenShop: () -> Unit = {},
 ) {
     if (group == null) {
-        PageScaffold("Settings", onBack) {
-            ProfileRow(sources) { onOpenGroup(SettingsGroup.Services) }
-            Heading("Interface")
-            val currentStyle = app.duet.music.ui.theme.LocalStyle.current
-            val customLooks by settings.customLooks.collectAsState()
-            val editing = customLooks.firstOrNull { it.id == currentStyle.id }
-            StyleRow(styleDisplayName(currentStyle)) { onEditStyle(editing?.id) }
-            MenuCard(SettingsGroup.Appearance, onOpenGroup)
-            MenuCard(SettingsGroup.HomePage, onOpenGroup)
-            Heading("Player and audio")
-            MenuCard(SettingsGroup.Playback, onOpenGroup)
-            MenuCard("Sound", DuetIcons.Sound, onOpenSound)
-            // Car mode is for a phone in a car; a computer has no use for it.
-            if (!app.duet.music.ui.desktop.LocalDesktop.current) MenuCard("Car mode", DuetIcons.Car, onOpenCarMode)
-            Heading("Accounts")
-            MenuCard(SettingsGroup.Services, onOpenGroup)
-            if (downloads != null || cache != null) {
-                Heading("Storage and data")
-                MenuCard(SettingsGroup.Storage, onOpenGroup)
+        // One scrolling page, as the design has it: your account, then every group under its own heading.
+        app.duet.music.ui.components.PageChrome(onBack) {
+            Column(
+                Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())
+                    .padding(bottom = app.duet.music.ui.theme.DuetDimens.BottomSpace.dp),
+            ) {
+                Text(
+                    DuetType.titled("Settings"), style = DuetType.ScreenTitle.copy(fontSize = 24.sp),
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 14.dp),
+                )
+                ProfileRow(sources) { onOpenGroup(SettingsGroup.Services) }
+                Heading("Accounts")
+                sources.providers.forEach { p -> ServiceRow(p) { onOpenSource(p.manifest.id) } }
+                val connected = sources.providers.filter { it.account?.signedIn?.collectAsState()?.value == true }
+                if (connected.isNotEmpty()) {
+                    var confirm by remember { mutableStateOf(false) }
+                    NavRow(title = "Sign out of all accounts", detail = "Signs out of " + connected.joinToString(", ") { it.manifest.name }, icon = DuetIcons.Clear) { confirm = true }
+                    if (confirm) app.duet.music.ui.components.ConfirmDialog(
+                        "Sign out of all accounts?",
+                        "Duet will sign out of " + connected.joinToString(", ") { it.manifest.name } + ". Your downloads and playlists stay on this device.",
+                        "Sign out",
+                        onConfirm = { connected.forEach { it.account?.signOut() }; confirm = false },
+                        onDismiss = { confirm = false },
+                    )
+                }
+                Heading("Appearance")
+                AppearanceGroup(settings, onEditStyle, shop, onOpenShop)
+                Heading("Home page")
+                HomeGroup(settings, sources, shelves)
+                Heading("Playback")
+                PlaybackGroup(settings)
+                MenuCard("Sound", DuetIcons.Sound, onOpenSound)
+                // Car mode is for a phone in a car; a computer has no use for it.
+                if (!app.duet.music.ui.desktop.LocalDesktop.current) MenuCard("Car mode", DuetIcons.Car, onOpenCarMode)
+                if (downloads != null || cache != null) {
+                    Heading("Downloads")
+                    StorageGroup(settings, downloads, cache)
+                }
+                if (releases != null) {
+                    Heading("Owner")
+                    ReleasesSection(releases)
+                }
+                Heading("About")
+                AboutGroup(appVersion, updates, onShowTutorial, onOpenErrorCodes)
             }
-            if (releases != null) {
-                Heading("Owner")
-                MenuCard(SettingsGroup.Releases, onOpenGroup)
-            }
-            Heading("About")
-            MenuCard(SettingsGroup.About, onOpenGroup)
         }
         return
     }
@@ -385,12 +404,13 @@ private fun PlaybackGroup(settings: AppSettings) {
         Section("Data and quality")
         val saver by settings.flag(Flag.DataSaver).collectAsState()
         FlagRow(settings, Flag.DataSaver)
-        // Where data saver applies only means something once it is on, so the row waits for that.
-        ChoiceRow(settings, app.duet.music.settings.Choice.DataSaverWhere, enabled = saver,
-            detail = if (saver) "" else "Turn data saver on to choose")
-        // Wi-Fi and mobile data are separate choices: most people want more on Wi-Fi and less off it.
-        ChoiceRow(settings, app.duet.music.settings.Choice.WifiQuality)
-        ChoiceRow(settings, app.duet.music.settings.Choice.MobileQuality)
+        // Where data saver applies can be set before it is turned on, so the choice is ready when it is.
+        ChoiceRow(settings, app.duet.music.settings.Choice.DataSaverWhere)
+        // Wi-Fi and mobile data are separate choices: most people want more on Wi-Fi and less off it. Data
+        // saver overrides both with the lowest quality, so while it is on these two are greyed out.
+        val qualityNote = if (saver) "Data saver is on: Low" else ""
+        ChoiceRow(settings, app.duet.music.settings.Choice.WifiQuality, enabled = !saver, detail = qualityNote)
+        ChoiceRow(settings, app.duet.music.settings.Choice.MobileQuality, enabled = !saver, detail = qualityNote)
         SwitchRow(
             Flag.VideoPlayback.title,
             if (saver) "Off while data saver is on" else Flag.VideoPlayback.detail,

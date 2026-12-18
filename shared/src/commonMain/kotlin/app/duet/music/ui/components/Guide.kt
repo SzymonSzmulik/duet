@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
@@ -100,6 +101,44 @@ fun PageScaffold(
         val body = Modifier.fillMaxWidth().weight(1f)
         Column(if (scroll) body.verticalScroll(rememberScrollState()).padding(bottom = 32.dp) else body) { content() }
     }
+}
+
+/**
+ * A page whose own heading lives in its content (a playlist's hero, say): just the round back button and an
+ * optional round button on the right, then the scrolling [content].
+ */
+@Composable
+fun PageChrome(
+    onBack: () -> Unit,
+    backLabel: String = "Back",
+    /** The round button on the right, if the page has one. */
+    action: @Composable () -> Unit = {},
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(Modifier.fillMaxSize().duetGround().statusBarsPadding().navigationBarsPadding()) {
+        Row(Modifier.fillMaxWidth().padding(start = 14.dp, top = 6.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            RoundIconButton(DuetIcons.Back, backLabel, onClick = onBack)
+            Spacer(Modifier.weight(1f))
+            action()
+        }
+        Column(Modifier.fillMaxWidth().weight(1f)) { content() }
+    }
+}
+
+/** A 44 dp circle with an icon in it: the page chrome's back button and the round actions beside Play. */
+@Composable
+fun RoundIconButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    tint: Color = DuetColors.Text,
+    background: Color = DuetColors.Surface,
+    onClick: () -> Unit,
+) {
+    Box(
+        Modifier.size(DuetDimens.MinTouchTarget.dp).clip(duetShape(22)).background(background).pressScale()
+            .clickable(role = Role.Button, onClickLabel = label, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(19.dp)) }
 }
 
 /** One step of help: a short title, one or two plain sentences, and an optional button that does it. */

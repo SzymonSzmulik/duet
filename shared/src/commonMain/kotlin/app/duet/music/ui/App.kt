@@ -141,7 +141,8 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
         val player by graph.player.state.collectAsState()
         val mini = player.toMiniPlayerUi(graph.sources)
         // Leave room under scrolling content for the mini player and tab bar.
-        val bottomSpace = if (desktop) PaddingValues(bottom = 24.dp) else PaddingValues(bottom = (DuetDimens.TabBarHeight + DuetDimens.MiniPlayerHeight + 24).dp)
+        // The design leaves 176 dp under every list: the mini player, the floating tab bar and air below both.
+        val bottomSpace = if (desktop) PaddingValues(bottom = 24.dp) else PaddingValues(bottom = DuetDimens.BottomSpace.dp)
 
         // Pop-out alerts: player errors, download errors and like sync errors slide in at the top with a code.
         val alerts = remember { mutableStateListOf<app.duet.music.ui.components.ErrorAlert>() }
@@ -290,8 +291,8 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
                                       t.key, t.title, t.artworkUrl, subtitle = "Song · " + t.artist, sourceIds = listOf(t.sourceId),
                                   ) { graph.player.playAll(recent, i) }
                               },
-                              // Only while nothing is loaded: once a song plays, the mini player already offers it.
-                              resume = recent.firstOrNull().takeIf { player.track == null },
+                              // The design keeps this card at the top of Home whether or not something is loaded.
+                              resume = player.track ?: recent.firstOrNull(),
                           ),
                           onSeeAll = { tab = Tab.Library },
                           onStartRadio = { seed -> scope.launch { graph.player.playAll(graph.home.radioFor(seed), 0) } },
@@ -383,7 +384,7 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
                       lastMini?.let { m ->
                           // A slim bar sits flush with the edges; cards float with a margin.
                           val flush = app.duet.music.ui.theme.LocalStyle.current.miniSize == app.duet.music.ui.theme.MiniSize.Slim
-                          Box(Modifier.fillMaxWidth().background(bottom).padding(start = if (flush) 0.dp else 8.dp, end = if (flush) 0.dp else 8.dp, bottom = if (flush) 0.dp else 6.dp)) {
+                          Box(Modifier.fillMaxWidth().background(bottom).padding(start = if (flush) 0.dp else 12.dp, end = if (flush) 0.dp else 12.dp, bottom = if (flush) 0.dp else 10.dp)) {
                               MiniPlayer(m, onTogglePlay = graph.player::togglePlayPause, onOpen = { pages += Page.NowPlaying }, onPrevious = graph.player::previous, onNext = graph.player::next,
                                   liked = player.track?.takeUnless { Capability.LiveRadio in (graph.sources[it.sourceId]?.manifest?.capabilities ?: emptySet()) }
                                       ?.let { t -> graph.likes.list.collectAsState().value.any { it.key == t.key } },
@@ -487,7 +488,7 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
                           onPlay = graph.player::playAll, onBack = close, downloads = graph.downloads,
                           onAddToQueue = graph.player::addToQueue, playing = player.status == PlaybackStatus.Playing)
                       Page.Liked -> CollectionScreen(
-                          app.duet.music.domain.Collection("local", "liked", app.duet.music.domain.SearchKind.Playlists, "Liked songs", "Songs you liked with the heart"),
+                          app.duet.music.domain.Collection("local", "liked", app.duet.music.domain.SearchKind.Playlists, "Liked songs", "You"),
                           graph.sources, player.track?.key, onPlay = graph.player::playAll, onBack = close,
                           preloaded = graph.likes.list.collectAsState().value, onRemove = graph::unlike, askBeforeRemove = false,
                           downloads = graph.downloads,

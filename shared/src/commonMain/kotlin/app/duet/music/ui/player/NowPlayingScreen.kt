@@ -153,14 +153,12 @@ internal fun StudioPlayer(
                     Icon(DuetIcons.ChevronDown, contentDescription = "Close player", tint = Color.White)
                 }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    // "Playing from" with the service as a dot rather than its name in words (D79).
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            if (showSourceLine && sourceName != null) "Playing from" else "", fontSize = 13.sp, color = Soft,
-                            maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        )
-                        if (showSourceLine && sourceName != null) app.duet.music.ui.components.SourceDot(listOf(track.sourceId))
-                    }
+                    // A plain kicker in capitals, as the design has it; the service shows as a dot beside the artist (D79).
+                    Text(
+                        if (live) "LIVE RADIO" else "NOW PLAYING", fontSize = 10.5.sp, letterSpacing = 1.05.sp,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = Soft,
+                        maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
                     // Stream quality in small letters under the source (radio says LIVE on the seek bar instead).
                     if (!live) state.quality?.let {
                         Text(it, fontSize = 10.sp, color = DuetColors.TextDim, maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
@@ -287,8 +285,10 @@ private fun PlayButton(state: PlayerState, onClick: () -> Unit) {
     val loading = state.status == PlaybackStatus.Loading
     val style = app.duet.music.ui.theme.LocalStyle.current
     // Rounder styles get fully rounded ends, the rest the style's corners (Look Studio's rule).
-    val shape = if (style.roundness >= 1.1f) RoundedCornerShape(50) else duetShape(12)
     val kind = style.play
+    // The design's play button is a circle; only the plain-icon style keeps the style's own corners.
+    val round = kind != app.duet.music.ui.theme.PlayStyle.Icon
+    val shape = if (round || style.roundness >= 1.1f) RoundedCornerShape(50) else duetShape(12)
     val ink = when (kind) {
         app.duet.music.ui.theme.PlayStyle.Filled -> DuetColors.OnAccent
         app.duet.music.ui.theme.PlayStyle.Icon -> if (style.accentEverywhere) DuetColors.Accent else Color.White
@@ -301,7 +301,10 @@ private fun PlayButton(state: PlayerState, onClick: () -> Unit) {
         app.duet.music.ui.theme.PlayStyle.Icon -> Modifier
     }
     Box(
-        Modifier.size(width = (100 * style.playSize.scale).dp, height = (74 * style.playSize.scale).dp).pressScale().clip(shape)
+        Modifier.size(
+            width = (if (round) 64 * style.playSize.scale else 100 * style.playSize.scale).dp,
+            height = (if (round) 64 * style.playSize.scale else 74 * style.playSize.scale).dp,
+        ).pressScale().clip(shape)
             .then(look)
             .clickable(enabled = !loading, role = Role.Button, onClickLabel = if (playing) "Pause" else "Play", onClick = onClick)
             .semantics { contentDescription = if (loading) "Loading" else if (playing) "Pause" else "Play" },

@@ -45,12 +45,23 @@ class ScreenshotTest {
     }
 
     private val ytId = "app.duet.source.ytmusic"
+    private val spId = "app.duet.source.spotify"
+    // Two services, so the All / YT Music / Spotify filter and the split source dots all show up in a shot.
     private val yt = FakeSource(
-        ytId, shortName = "YT Music", color = 0xFFFF6B6B,
+        ytId, shortName = "YT Music", color = 0xFFFF2D3F, signedInAccount = true,
         results = listOf(
             track(ytId, "1", "Teeth", "Marlowe Finch"),
             track(ytId, "2", "teeth · slowed", "Marlowe Finch"),
-            track(ytId, "3", "The Moon, Again", "Paper Lanterns"),
+            track(ytId, "3", "Paper Lanterns", "Koi & Co."),
+            track(ytId, "4", "Warm & Slow", "Koi & Co."),
+        ),
+    )
+    private val sp = FakeSource(
+        spId, shortName = "Spotify", color = 0xFF1ED760, signedInAccount = true,
+        results = listOf(
+            track(spId, "1", "Solstice", "Night Signal"),
+            track(spId, "2", "Late Night Drive", "Night Signal"),
+            track(spId, "3", "Discovered Weekly", "Hale Verdant"),
         ),
     )
 
@@ -59,7 +70,7 @@ class ScreenshotTest {
         val scope = CoroutineScope(Dispatchers.Unconfined)
         try {
             val store = MapSettings()
-            val graph = DuetGraph(SourceRegistry(listOf(yt)), listOf(FakePlayer()), scope, AppSettings(store), "0.2.0",
+            val graph = DuetGraph(SourceRegistry(listOf(yt, sp)), listOf(FakePlayer()), scope, AppSettings(store), "0.2.0",
                 likes = app.duet.music.library.LikedSongs(store),
                 history = app.duet.music.player.PlayHistory(store),
                 playlists = app.duet.music.library.Playlists(store),
@@ -97,9 +108,13 @@ class ScreenshotTest {
             // Every screen in the real app with the default Paper style (phone).
             graph.settings.chooseStyle("paper", app.duet.music.ui.theme.styleById("paper").accent)
             graph.settings.setLightMode(false)
-            val songs = kotlinx.coroutines.runBlocking { yt.search("") }
+            // Songs from both services in one list, so rows, covers and the split source dot all show.
+            val songs = kotlinx.coroutines.runBlocking { yt.search("") + sp.search("") }
             graph.player.playAll(songs, 0)
+            songs.forEach { graph.likes.addDuet(it); graph.history.add(it) }
             val pl = graph.playlists.create("Late Night Drive").also { graph.playlists.addAll(it.id, songs) }
+            graph.playlists.create("Warm & Slow").also { graph.playlists.addAll(it.id, songs.take(4)) }
+            graph.playlists.create("Focus Flow").also { graph.playlists.addAll(it.id, songs.drop(2)) }
             val coll = app.duet.music.domain.Collection(ytId, "album-1", app.duet.music.domain.SearchKind.Albums, "Night Market", "Koi & Co.", null)
             render("paper-home") { App(graph, intro = false, initialTab = Tab.Home) }
             render("paper-search") { App(graph, intro = false, initialTab = Tab.Search) }

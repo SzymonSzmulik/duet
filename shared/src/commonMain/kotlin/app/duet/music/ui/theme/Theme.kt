@@ -196,11 +196,15 @@ val DuetStyles = listOf(
     DuetStyle(
         "paper", "White", isLight = false, accent = 0xFFECECEF, onAccent = Color(0xFF111111),
         ground = Color(0xFF111114), surface = Color(0xFF18181D), surfaceRaised = Color(0xFF222228), line = Color(0x17FFFFFF),
-        miniPlayerTint = Color(0xFF18181D), text = Color(0xFFF2F2F4), textDim = Color(0xFF8F8F99), textDimOnTint = Color(0xFFB0B0BA),
+        // The design's mini player is the raised surface, not the song's colour, so it reads as a card over the page.
+        miniColor = MiniColor.Plain, miniPlayerTint = Color(0xEB222228),
+        text = Color(0xFFF2F2F4), textDim = Color(0xFFA4A4AE), textDimOnTint = Color(0xFFB0B0BA),
         roundness = 1.05f, lookName = "Paper", font = StyleFont.Satoshi, titleFont = StyleFont.Satoshi,
         textScale = 1.05f, songWash = 0f, bgEffect = BgEffect.Flat, accentEverywhere = true, home = HomeLayout.Tiles,
         coverSize = 0.91f, play = PlayStyle.Filled, seek = SeekStyle.Bar, floatingTabs = true, tabLabels = true,
         playerBackground = PlayerBackground.Ground, titleCentred = false,
+        // The mockup's mini player carries artwork, the song, a heart and play: no previous or next (D80).
+        miniLike = true, miniPrevious = false,
     ),
     // The owner's look (2026-11-19, D63): Instrument Sans in bold, a song-colour ground with a glow of the highlight
     // at the top, 18px corners, blurred-cover player, big outlined play button.
@@ -530,6 +534,8 @@ object DuetDimens {
     const val MinTouchTarget = 44
     const val MiniPlayerHeight = 58
     const val TabBarHeight = 56
+    /** The air the design leaves under every scrolling list: the mini player, the tab bar and space below both. */
+    const val BottomSpace = 176
     const val RowArt = 48
     const val QuickTile = 52
     const val ShelfCard = 128
@@ -583,7 +589,7 @@ private fun variable(res: org.jetbrains.compose.resources.FontResource, max: Int
 /** Named text styles from design/tokens.json (`type.*`), on top of the theme's font family. */
 object DuetType {
     val ScreenTitle @Composable get() = display(30)
-    val SectionTitle @Composable get() = display(20, tracking = -0.01f)
+    val SectionTitle @Composable get() = display(16, tracking = -0.015f)
     /** Big titles (hero, player). */
     @Composable
     fun Display(size: Int): TextStyle = display(size)
@@ -593,8 +599,8 @@ object DuetType {
     @ReadOnlyComposable
     fun titled(text: String): String = if (LocalStyle.current.capsTitles) text.uppercase() else text
     val RowTitle @Composable get() = themed(15, FontWeight.SemiBold)
-    val RowSub @Composable get() = themed(13, FontWeight.Normal)
-    val Chip @Composable get() = themed(14, FontWeight.SemiBold)
+    val RowSub @Composable get() = themed(11, FontWeight.Normal)
+    val Chip @Composable get() = themed(12, FontWeight.SemiBold)
 
     /** Titles: bold, slightly tightened, close lines. */
     @Composable

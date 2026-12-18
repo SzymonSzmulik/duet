@@ -57,6 +57,10 @@ import app.duet.music.ui.theme.DuetColors
 import app.duet.music.ui.theme.duetShape
 import app.duet.music.ui.theme.DuetDimens
 import app.duet.music.ui.theme.DuetIcons
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import app.duet.music.ui.theme.DuetType
 
 /** An album's or playlist's songs, or an artist's top songs. Tap a song to play from there. */
@@ -138,11 +142,9 @@ fun CollectionScreen(
         SearchKind.Playlists -> "Playlist"
         SearchKind.Songs, SearchKind.Videos -> ""
     }
-    PageScaffold(
-        title, onBack,
-        subtitle = listOf(what, collection.subtitle.removePrefix("$what · "), source?.manifest?.name).filterNot { it.isNullOrBlank() }.joinToString(" · "),
-        scroll = false, kicker = if (collection.sourceId == "local") "Collection" else null,
-    ) {
+    val kicker = if (collection.sourceId == "local") "COLLECTION" else what.uppercase().ifBlank { "COLLECTION" }
+    val subtitle = listOf(collection.subtitle.removePrefix("$what · "), source?.manifest?.name).filterNot { it.isNullOrBlank() }.joinToString(" · ")
+    app.duet.music.ui.components.PageChrome(onBack) {
         val list = tracks
         when {
             list == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = DuetColors.Accent) }
@@ -158,27 +160,35 @@ fun CollectionScreen(
             )
             else -> LazyColumn(
                 Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = app.duet.music.ui.theme.DuetDimens.BottomSpace.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 item {
-                    // A big cover in the middle, then the count and the buttons, as album pages in music apps.
-                    Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 14.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            // A computer's wide window would make a 62%-wide cover enormous: cap it.
-                            val side = (maxWidth * 0.62f).value.toInt().let { if (app.duet.music.ui.desktop.LocalDesktop.current) minOf(it, 240) else it }
-                            Artwork(collection.artworkUrl ?: list.firstOrNull()?.artworkUrl, diagonal(0xFF3A3A3A, 0xFF111111), size = side,
-                                radius = if (collection.kind == SearchKind.Artists) side / 2 else 12)
+                    // The same hero as a playlist: a square cover on the left, what this is and what is in it beside it.
+                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        val meta = (if (list.size == 1) "1 song" else "${list.size} songs") +
+                            (list.mapNotNull { it.durationMs }.sum().takeIf { it > 0 }?.let { " · " + (it / 60000) + " min" } ?: "")
+                        Row(Modifier.padding(top = 18.dp, bottom = 2.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            if (collection.artworkUrl != null || collection.kind == SearchKind.Artists) Artwork(
+                                collection.artworkUrl, seed = collection.key, size = 142,
+                                radius = if (collection.kind == SearchKind.Artists) 71 else 17,
+                            ) else app.duet.music.ui.components.TrackMosaic(list, size = 142)
+                            Column(Modifier.weight(1f).padding(bottom = 4.dp)) {
+                                Text(
+                                    kicker, style = DuetType.RowSub.copy(fontSize = 10.sp, letterSpacing = 0.9.sp, fontWeight = FontWeight.SemiBold),
+                                    color = DuetColors.TextDim, maxLines = 1,
+                                )
+                                Text(DuetType.titled(title), style = DuetType.Display(26), maxLines = 3, overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(top = 4.dp, bottom = 6.dp).semantics { heading() })
+                                Text(
+                                    listOf(subtitle, meta).filter { it.isNotBlank() }.joinToString(" · "),
+                                    style = DuetType.RowSub.copy(fontSize = 11.sp), color = DuetColors.TextDim, maxLines = 3,
+                                )
+                            }
                         }
-                        Text((if (list.size == 1) "1 song" else "${list.size} songs") + (list.mapNotNull { it.durationMs }.sum().takeIf { it > 0 }?.let { " · " + (it / 60000) + " min" } ?: ""),
-                            style = DuetType.RowSub, color = DuetColors.TextDim)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            PrimaryButton("Play all", onClick = { onPlay(list, 0) })
-                            Text(
-                                "Shuffle", style = DuetType.Chip, color = DuetColors.Text,
-                                modifier = Modifier.clip(duetShape(8)).background(DuetColors.Surface)
-                                    .clickable(role = Role.Button) { onPlay(list.shuffled(), 0) }.padding(horizontal = 14.dp, vertical = 12.dp),
-                            )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            app.duet.music.ui.components.PlayPill(Modifier.weight(1f)) { onPlay(list, 0) }
+                            app.duet.music.ui.components.RoundIconButton(DuetIcons.Shuffle, "Shuffle $title") { onPlay(list.shuffled(), 0) }
                             app.duet.music.ui.components.DownloadAllButton(list, downloads, sources)
                         }
                         if (editable) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -201,10 +211,14 @@ fun CollectionScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Artwork(t.artworkUrl, diagonal(0xFF3A3A3A, 0xFF111111), size = 44, radius = 6)
+                        Artwork(t.artworkUrl, seed = t.key, size = 42, radius = 7)
                         Column(Modifier.weight(1f)) {
-                            Text(t.title, style = DuetType.RowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                color = if (t.key == playingKey) DuetColors.Accent else DuetColors.Text)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                // The loaded song carries moving bars before its name, as every list in the app does.
+                                if (t.key == playingKey) app.duet.music.ui.components.PlayingBars(playing = true)
+                                Text(t.title, style = DuetType.RowTitle.copy(fontSize = 12.5f.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    color = if (t.key == playingKey) DuetColors.Accent else DuetColors.Text)
+                            }
                             SourceLine(t.artist, sourceIds = listOf(t.sourceId))
                         }
                         if (editing) {
@@ -223,6 +237,15 @@ fun CollectionScreen(
                             Icon(DuetIcons.Clear, if (askBeforeRemove) "Remove download" else "Remove from playlist", tint = DuetColors.TextDim, modifier = Modifier.size(20.dp))
                         }
                     }
+                }
+                // The count and length again at the end, so a long list says what it held without scrolling back.
+                item {
+                    Text(
+                        (if (list.size == 1) "1 song" else "${list.size} songs") +
+                            (list.mapNotNull { it.durationMs }.sum().takeIf { it > 0 }?.let { " · " + (it / 60000) + " min" } ?: ""),
+                        style = DuetType.RowSub, color = DuetColors.TextDim,
+                        modifier = Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 4.dp),
+                    )
                 }
             }
         }

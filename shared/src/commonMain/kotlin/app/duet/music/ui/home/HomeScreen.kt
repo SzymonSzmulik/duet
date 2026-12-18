@@ -133,7 +133,7 @@ fun HomeScreen(
     onSeeAll: ((String) -> Unit)? = null,
 ) {
     val desktop = app.duet.music.ui.desktop.LocalDesktop.current
-    val side = if (desktop) 28.dp else 16.dp
+    val side = if (desktop) 28.dp else 20.dp
     // On the phone every section is 28 dp apart, so the page reads as separate blocks instead of one long list.
     val sectionGap = if (desktop) app.duet.music.ui.theme.LocalStyle.current.spacing.gap.dp else 28.dp
     CompositionLocalProvider(LocalShowSourceDots provides (ui.only == null)) {
@@ -152,7 +152,7 @@ fun HomeScreen(
                     app.duet.music.ui.theme.HomeHeader.Name -> ui.headline + (ui.userName?.let { ", $it" } ?: "")
                     else -> ui.headline
                 }),
-                style = DuetType.Display(if (desktop) 26 else 32), maxLines = 2, modifier = Modifier.weight(1f),
+                style = DuetType.Display(if (desktop) 26 else 23), maxLines = 2, modifier = Modifier.weight(1f),
             )
             // One plain Settings icon; the account lives inside Settings.
             IconButton(onClick = onSettings, modifier = Modifier.size(DuetDimens.MinTouchTarget.dp)) {
@@ -161,16 +161,30 @@ fun HomeScreen(
         }
         if (ui.services.size > 1 && app.duet.music.ui.theme.LocalStyle.current.serviceSwitch) Box(Modifier.padding(horizontal = side)) { app.duet.music.ui.components.ServiceSwitch(ui.services, ui.only, onService) }
 
+        // The design's order, top to bottom: pick up where you left off, your mixes, jump back in, recently
+        // played. Everything the services add sits after those, so the page opens the same way every time.
+
         // Pick up where you left off, only on a cold start: once a song is loaded the mini player says this.
         ui.resume?.let { t -> ResumeCard(t, side) { onPlay(listOf(t), 0) } }
 
-        if (ui.shortcuts.size >= 2 && app.duet.music.ui.theme.LocalStyle.current.home == app.duet.music.ui.theme.HomeLayout.Tiles) Shortcuts(ui.shortcuts.take(6))
+        // Your mixes: endless mixes seeded by what you played, as plain cards like every other shelf.
+        if (ui.showRadio && ui.radioSeeds.isNotEmpty()) Shelf("Your mixes", onSeeAll?.let { { it("Your mixes") } }) {
+            items(ui.radioSeeds, key = { "radio-" + it.key }) { seed -> MixCard(seed) { onStartRadio(seed) } }
+        }
+
+        // "Jump back in": two columns of small tiles, each naming what it is and whose it is.
+        val jump = ui.shortcuts.ifEmpty {
+            ui.recent.take(6).mapIndexed { i, t ->
+                HomeShortcut(t.key, t.title, t.artworkUrl, t.artist, listOf(t.sourceId)) { onPlay(ui.recent, i) }
+            }
+        }
+        if (ui.showRecent && jump.size > 1) JumpBackIn(jump.take(6), side, onSeeAll?.let { { it("Jump back in") } })
 
         if (ui.showJumpBackIn && ui.recent.isNotEmpty()) Shelf("Recently played", onSeeAll?.let { { it("Recently played") } }) {
             items(ui.recent.take(12).size) { i -> SongCard(ui.recent[i]) { onPlay(ui.recent, i) } }
         }
 
-        // Quick picks sit high, as in YouTube Music: songs to start in one tap.
+        // Quick picks: songs to start in one tap, as in YouTube Music.
         if (ui.showQuickPicks && ui.quickPicks.isNotEmpty()) QuickPicks(ui.quickPicks) { i -> onPlay(ui.quickPicks, i) }
 
         // The first service shelf as wide "made for you" cards, the rest as square cards.
@@ -189,21 +203,8 @@ fun HomeScreen(
             }
         }
 
-        // Song radio: endless mixes seeded by what you played.
-        if (ui.showRadio && ui.radioSeeds.isNotEmpty()) Shelf("Mixes", onSeeAll?.let { { it("Mixes") } }) {
-            items(ui.radioSeeds, key = { "radio-" + it.key }) { seed -> RadioCard(seed) { onStartRadio(seed) } }
-        }
-
-        // "Jump back in": two columns of small tiles, each naming what it is and whose it is.
-        val jump = ui.shortcuts.ifEmpty {
-            ui.recent.take(6).mapIndexed { i, t ->
-                HomeShortcut(t.key, t.title, t.artworkUrl, t.artist, listOf(t.sourceId)) { onPlay(ui.recent, i) }
-            }
-        }
-        if (ui.showRecent && jump.size > 1) JumpBackIn(jump.take(6), side, onSeeAll?.let { { it("Jump back in") } })
-
         if (ui.recent.isEmpty() && ui.saved.isEmpty() && ui.shelves.isEmpty()) {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 48.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.padding(horizontal = 20.dp, vertical = 48.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(DuetType.titled("Nothing here yet"), style = DuetType.SectionTitle)
                 Text("Songs you play show up here.", style = DuetType.RowSub, color = DuetColors.TextDim)
                 Text(
@@ -230,9 +231,14 @@ private fun ResumeCard(t: Track, side: Dp, onPlay: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Artwork(t.artworkUrl, placeholderArt(t.key), size = 64, radius = 12)
+        Artwork(t.artworkUrl, seed = t.key, size = 64, radius = 12)
         Column(Modifier.weight(1f)) {
-            Text("Pick up where you left off", style = DuetType.RowSub.copy(fontSize = 11.sp), color = DuetColors.TextDim, maxLines = 1)
+            // The design's kicker: 10 px, letter-spaced and in capitals, over the song's name.
+            Text(
+                "PICK UP WHERE YOU LEFT OFF",
+                style = DuetType.RowSub.copy(fontSize = 10.sp, letterSpacing = 0.9.sp, fontWeight = FontWeight.SemiBold),
+                color = DuetColors.TextDim, maxLines = 1,
+            )
             Text(t.title, style = DuetType.RowTitle.copy(fontSize = 15.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(t.artist, style = DuetType.RowSub.copy(fontSize = 12.sp), color = DuetColors.TextDim, maxLines = 1,
@@ -257,7 +263,7 @@ private fun SectionHeader(title: String, onSeeAll: (() -> Unit)?, modifier: Modi
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(DuetType.titled(title), style = DuetType.SectionTitle, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (onSeeAll != null) Text(
-            "See all", style = DuetType.RowSub.copy(fontSize = 13.sp), color = DuetColors.TextDim, maxLines = 1,
+            "See all", style = DuetType.RowSub.copy(fontSize = 11.sp), color = DuetColors.TextDim, maxLines = 1,
             modifier = Modifier.clip(duetShape(8))
                 .clickable(role = Role.Button, onClickLabel = "See all in $title", onClick = onSeeAll)
                 .padding(horizontal = 8.dp, vertical = 12.dp),
@@ -283,9 +289,9 @@ private fun JumpBackIn(items: List<HomeShortcut>, side: Dp, onSeeAll: (() -> Uni
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Artwork(s.artworkUrl, placeholderArt(s.key), size = 48, radius = if (s.circle) 24 else 8)
+                        Artwork(s.artworkUrl, seed = s.key, size = 48, radius = if (s.circle) 24 else 8)
                         Column(Modifier.weight(1f)) {
-                            Text(s.title, style = DuetType.RowTitle.copy(fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(s.title, style = DuetType.RowTitle.copy(fontSize = 12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (s.subtitle.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(s.subtitle, style = DuetType.RowSub.copy(fontSize = 11.sp), color = DuetColors.TextDim,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
@@ -303,36 +309,6 @@ private fun JumpBackIn(items: List<HomeShortcut>, side: Dp, onSeeAll: (() -> Uni
     }
 }
 
-/** Small rectangles, two to a row: art on the left, the name beside it. Pressing one sinks it slightly. */
-@Composable
-private fun Shortcuts(items: List<HomeShortcut>) {
-    val cols = if (app.duet.music.ui.desktop.LocalDesktop.current) 4 else 2
-    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items.chunked(cols).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { s ->
-                    val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                    val pressed by press.collectIsPressedAsState()
-                    val scale by androidx.compose.animation.core.animateFloatAsState(
-                        if (pressed) 0.96f else 1f, androidx.compose.animation.core.spring(dampingRatio = 0.6f, stiffness = 500f), label = "tile",
-                    )
-                    Row(
-                        Modifier.weight(1f).height(56.dp).graphicsLayer { scaleX = scale; scaleY = scale }
-                            .clip(duetShape(8)).background(DuetColors.Surface)
-                            .clickable(interactionSource = press, indication = androidx.compose.material3.ripple(), role = Role.Button, onClick = s.onClick),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Artwork(s.artworkUrl, placeholderArt(s.key), size = 56, radius = 0)
-                        Text(s.title, style = DuetType.RowTitle.copy(fontSize = 13.sp), maxLines = 2, overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 10.dp))
-                    }
-                }
-                if (row.size == 1) Spacer(Modifier.weight(1f))
-            }
-        }
-    }
-}
-
 /**
  * YouTube Music's "Quick picks": song rows, four to a column, columns swiped sideways; the next
  * column peeks in at the edge so it reads as scrollable.
@@ -340,16 +316,16 @@ private fun Shortcuts(items: List<HomeShortcut>) {
 @Composable
 private fun QuickPicks(songs: List<Track>, onPlay: (Int) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(DuetType.titled("Quick picks"), style = DuetType.SectionTitle, modifier = Modifier.padding(horizontal = 16.dp))
+        Text(DuetType.titled("Quick picks"), style = DuetType.SectionTitle, modifier = Modifier.padding(horizontal = 20.dp))
         // List styles: the first five as plain rows.
         if (app.duet.music.ui.theme.LocalStyle.current.home == app.duet.music.ui.theme.HomeLayout.List) {
             songs.take(5).forEachIndexed { i, t ->
                 Row(
-                    Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(60.dp).clip(duetShape(8)).trackClick(t) { onPlay(i) },
+                    Modifier.padding(horizontal = 20.dp).fillMaxWidth().height(60.dp).clip(duetShape(8)).trackClick(t) { onPlay(i) },
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Artwork(t.artworkUrl, placeholderArt(t.key), size = 48, radius = 8)
+                    Artwork(t.artworkUrl, seed = t.key, size = 48, radius = 8)
                     Column(Modifier.weight(1f)) {
                         Text(t.title, style = DuetType.RowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(t.artist, style = DuetType.RowSub, color = DuetColors.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -361,13 +337,13 @@ private fun QuickPicks(songs: List<Track>, onPlay: (Int) -> Unit) {
         // A column is the screen's width less a peek of the next, and a swipe snaps to the next column.
         val grid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val column = maxWidth - 16.dp - 40.dp
+        val column = maxWidth - 20.dp - 40.dp
         androidx.compose.foundation.lazy.grid.LazyHorizontalGrid(
             rows = androidx.compose.foundation.lazy.grid.GridCells.Fixed(4),
             state = grid,
             flingBehavior = androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior(grid, androidx.compose.foundation.gestures.snapping.SnapPosition.Start),
             modifier = Modifier.fillMaxWidth().height((4 * 60).dp),
-            contentPadding = PaddingValues(horizontal = 16.dp),
+            contentPadding = PaddingValues(horizontal = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             items(songs.size) { i ->
@@ -377,7 +353,7 @@ private fun QuickPicks(songs: List<Track>, onPlay: (Int) -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Artwork(t.artworkUrl, placeholderArt(t.key), size = 48, radius = 8)
+                    Artwork(t.artworkUrl, seed = t.key, size = 48, radius = 8)
                     Column(Modifier.weight(1f)) {
                         Text(t.title, style = DuetType.RowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(t.artist, style = DuetType.RowSub, color = DuetColors.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -391,24 +367,17 @@ private fun QuickPicks(songs: List<Track>, onPlay: (Int) -> Unit) {
 
 
 
-/** A station card: the seed song's art under a colour wash, "<Artist> Radio" over it. */
+/**
+ * One of "Your mixes": the same card as every other shelf (art, a two-line name, one small line), so the shelf
+ * reads as a row of mixes instead of a wall of posters.
+ */
 @Composable
-private fun RadioCard(seed: Track, onClick: () -> Unit) {
+private fun MixCard(seed: Track, onClick: () -> Unit) {
     val artist = app.duet.music.lyrics.LyricsService.firstArtist(seed.artist).ifBlank { seed.title }
-    val tint = app.duet.music.ui.player.rememberArtColor(seed.artworkUrl, fallback = DuetColors.Accent)
-    val size = 168
-    // No clip on the whole card: a rounded clip cut the first letters of the bottom line.
-    Column(Modifier.width(size.dp).clickable(role = Role.Button, onClickLabel = "Play radio", onClick = onClick)) {
-        Box(Modifier.size(size.dp).clip(duetShape(12))) {
-            Artwork(seed.artworkUrl, placeholderArt(seed.key), size = size, radius = 12)
-            Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(tint.copy(alpha = 0.15f), tint.copy(alpha = 0.85f)))))
-            Text(DuetType.titled(artist), style = DuetType.SectionTitle.copy(fontSize = 17.sp), color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.align(Alignment.BottomStart).padding(10.dp))
-        }
-        Spacer(Modifier.height(8.dp))
-        Text("$artist Mix", style = DuetType.RowTitle.copy(fontSize = 14.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text("Based on ${seed.title}", style = DuetType.RowSub.copy(fontSize = 12.sp), color = DuetColors.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
+    Card(
+        seed.artworkUrl, "$artist Mix", "Endless mix", round = false, size = cardSize(), seed = "mix-" + seed.key,
+        sourceIds = listOf(seed.sourceId), onClick = onClick,
+    )
 }
 
 /** A big landscape card: the art fills it, the title sits on a dark fade at the bottom. */
@@ -434,20 +403,20 @@ private fun HeroCard(c: Collection, onClick: () -> Unit) {
 @Composable
 private fun Shelf(title: String, onSeeAll: (() -> Unit)? = null, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SectionHeader(title, onSeeAll, Modifier.padding(horizontal = 16.dp))
+        SectionHeader(title, onSeeAll, Modifier.padding(horizontal = 20.dp))
         // Cards settle with one at the left edge instead of stopping half cut.
         val row = androidx.compose.foundation.lazy.rememberLazyListState()
         LazyRow(
             state = row,
             flingBehavior = androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior(row, androidx.compose.foundation.gestures.snapping.SnapPosition.Start),
-            contentPadding = PaddingValues(horizontal = 16.dp),
+            contentPadding = PaddingValues(horizontal = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             content = content,
         )
     }
 }
 
-private const val CARD = 140
+private const val CARD = 126
 
 @Composable
 private fun SongCard(t: Track, onClick: () -> Unit) =
@@ -472,16 +441,16 @@ private fun Card(
 ) {
     // No clip on the whole card: a rounded clip cut the first letters of the bottom line.
     Column(Modifier.width(size.dp).pressScale().then(if (track != null) Modifier.trackClick(track, onClick) else Modifier.clickable(role = Role.Button, onClick = onClick))) {
-        Artwork(art, placeholderArt(seed), size = size, radius = if (round) size / 2 else 12)
+        Artwork(art, seed = seed, size = size, radius = if (round) size / 2 else 14)
         Spacer(Modifier.height(8.dp))
-        Text(title, style = DuetType.RowTitle.copy(fontSize = 14.sp, lineHeight = 18.sp), maxLines = 2, overflow = TextOverflow.Ellipsis,
+        Text(title, style = DuetType.RowTitle.copy(fontSize = 13.sp, lineHeight = 16.sp), maxLines = 2, overflow = TextOverflow.Ellipsis,
             textAlign = if (round) androidx.compose.ui.text.style.TextAlign.Center else null, modifier = Modifier.fillMaxWidth())
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = if (round) Arrangement.Center else Arrangement.Start,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(subtitle, style = DuetType.RowSub.copy(fontSize = 12.sp), color = DuetColors.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            Text(subtitle, style = DuetType.RowSub.copy(fontSize = 11.sp), color = DuetColors.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false))
             if (LocalShowSourceDots.current) {
                 Spacer(Modifier.width(6.dp))

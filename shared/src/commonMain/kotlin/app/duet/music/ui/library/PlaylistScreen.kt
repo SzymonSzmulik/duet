@@ -110,47 +110,42 @@ fun PlaylistScreen(
 
     val totalMin = (p.tracks.sumOf { it.durationMs ?: 0L } / 60_000L).toInt()
     val meta = "Duet · " + (if (p.tracks.size == 1) "1 song" else "${p.tracks.size} songs") + if (totalMin > 0) " · ${totalMin} min" else ""
-    PageScaffold(p.name, onBack, subtitle = meta, scroll = false) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
+    app.duet.music.ui.components.PageChrome(onBack) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = app.duet.music.ui.theme.DuetDimens.BottomSpace.dp)) {
             item {
-                Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    // Cover: 2x2 mosaic of the first four tracks (or a placeholder when empty).
-                    Box(Modifier.size(96.dp).clip(duetShape(12)).background(DuetColors.Surface)) {
-                        val cover = p.tracks.take(4)
-                        if (cover.isEmpty()) Artwork(null, diagonal(0xFF3A3A3A, 0xFF111111), size = 96, radius = 12)
-                        else Column(Modifier.fillMaxSize()) {
-                            cover.chunked(2).forEachIndexed { rowIdx, row ->
-                                Row(Modifier.weight(1f)) {
-                                    row.forEach { t -> Artwork(t.artworkUrl, diagonal(0xFF2A2622, 0xFF141210), size = 48, radius = 0) }
-                                    if (row.size == 1) Spacer(Modifier.size(48.dp))
-                                }
-                            }
-                            if (cover.size <= 2) Spacer(Modifier.weight(1f))
-                        }
-                    }
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            if (p.tracks.isNotEmpty()) PrimaryButton("Play", onClick = { onPlay(shown, 0) })
-                            if (p.tracks.isNotEmpty()) Chip("Shuffle") { onPlay(shown.shuffled(), 0) }
-                            PlaylistDownloadButton(p.tracks, downloads)
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Chip("+ Add songs") { adding = true }
-                            Chip(if (editing) "Done" else "Edit") { editing = !editing }
-                        }
+                // The hero: a square cover on the left, what this is and what is in it on the right.
+                Row(Modifier.padding(top = 18.dp, bottom = 16.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    app.duet.music.ui.components.TrackMosaic(p.tracks, size = 142)
+                    Column(Modifier.weight(1f).padding(bottom = 4.dp)) {
+                        Text(
+                            "PLAYLIST", style = DuetType.RowSub.copy(fontSize = 10.sp, letterSpacing = 0.9.sp, fontWeight = FontWeight.SemiBold),
+                            color = DuetColors.TextDim, maxLines = 1,
+                        )
+                        Text(DuetType.titled(p.name), style = DuetType.Display(26), maxLines = 3, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 4.dp, bottom = 6.dp))
+                        Text(meta, style = DuetType.RowSub.copy(fontSize = 11.sp), color = DuetColors.TextDim, maxLines = 2)
                     }
                 }
+                // One wide Play, then round buttons for everything else, as the design has it.
+                Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (p.tracks.isNotEmpty()) app.duet.music.ui.components.PlayPill(Modifier.weight(1f)) { onPlay(shown, 0) }
+                    if (p.tracks.isNotEmpty()) app.duet.music.ui.components.RoundIconButton(DuetIcons.Shuffle, "Shuffle ${p.name}") { onPlay(shown.shuffled(), 0) }
+                    PlaylistDownloadButton(p.tracks, downloads)
+                }
                 // Sort is a plain word, not a control: it names the order in use and cycles through the rest.
-                if (p.tracks.size > 1) Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Spacer(Modifier.weight(1f))
+                if (p.tracks.size > 1) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "Sort: " + sort.label, style = DuetType.RowSub, color = DuetColors.TextDim, maxLines = 1,
+                        "Sort: " + sort.label, style = DuetType.RowSub.copy(fontWeight = FontWeight.SemiBold), color = DuetColors.TextDim, maxLines = 1,
                         modifier = Modifier.heightIn(min = 44.dp).clip(duetShape(8))
                             .clickable(role = Role.Button, onClickLabel = "Change the order, now " + sort.label) {
                                 sort = PlaylistSort.entries[(sort.ordinal + 1) % PlaylistSort.entries.size]
                             }
-                            .padding(horizontal = 8.dp, vertical = 12.dp),
+                            .padding(vertical = 12.dp),
                     )
+                }
+                if (p.tracks.isNotEmpty()) Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Chip("+ Add songs") { adding = true }
+                    Chip(if (editing) "Done" else "Edit") { editing = !editing }
                 }
                 if (editing) Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Chip("Rename") { renaming = true }
@@ -171,13 +166,13 @@ fun PlaylistScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Artwork(t.artworkUrl, app.duet.music.ui.components.placeholderArt(t.key), size = 44, radius = 6)
+                    Artwork(t.artworkUrl, seed = t.key, size = 44, radius = 6)
                     Column(Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(t.title, style = DuetType.RowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            // The loaded song carries moving bars before its name, so it is clear which row the player is on.
+                            if (loaded) app.duet.music.ui.components.PlayingBars(playing = playing)
+                            Text(t.title, style = DuetType.RowTitle.copy(fontSize = 12.5f.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 color = if (loaded) DuetColors.Accent else DuetColors.Text, modifier = Modifier.weight(1f, fill = false))
-                            // The loaded song carries moving bars, so it is clear which row the player is on.
-                            if (loaded) app.duet.music.ui.components.PlayingBars(playing = playing, height = 12)
                         }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(t.artist, style = DuetType.RowSub, color = DuetColors.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -223,7 +218,7 @@ fun PlaylistScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Artwork(t.artworkUrl, app.duet.music.ui.components.placeholderArt(t.key), size = 44, radius = 6)
+                        Artwork(t.artworkUrl, seed = t.key, size = 44, radius = 6)
                         Column(Modifier.weight(1f)) {
                             Text(t.title, style = DuetType.RowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

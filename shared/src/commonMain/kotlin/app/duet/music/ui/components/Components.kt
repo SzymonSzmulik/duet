@@ -83,6 +83,62 @@ fun Artwork(url: String?, placeholder: Brush, size: Int, radius: Int, modifier: 
     }
 }
 
+/**
+ * Square artwork with the stand-in picture drawn from the item's own id: the wash plus a few large abstract
+ * shapes, so a list without covers still reads as a list of different records.
+ */
+@Composable
+fun Artwork(url: String?, seed: String, size: Int, radius: Int, modifier: Modifier = Modifier) {
+    val shape = duetShape(radius)
+    Box(modifier.size(size.dp).clip(shape).background(placeholderArt(seed)).placeholderShapes(seed)) {
+        if (url != null) AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
+    }
+}
+
+/**
+ * A list's cover: the first four songs' artwork as a 2x2 mosaic, as playlists are shown everywhere. One song
+ * fills the square on its own; an empty list draws the stand-in picture.
+ */
+@Composable
+fun TrackMosaic(tracks: List<app.duet.music.domain.Track>, size: Int, modifier: Modifier = Modifier) {
+    val cover = tracks.take(4)
+    val shape = duetShape(17)
+    when {
+        cover.isEmpty() -> Artwork(null, seed = "empty", size = size, radius = 17, modifier = modifier)
+        cover.size == 1 -> Artwork(cover[0].artworkUrl, seed = cover[0].key, size = size, radius = 17, modifier = modifier)
+        else -> {
+            val cell = (size - 2) / 2
+            Column(
+                modifier.size(size.dp).clip(shape).background(DuetColors.Ground),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                cover.chunked(2).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        row.forEach { t -> Artwork(t.artworkUrl, seed = t.key, size = cell, radius = 0) }
+                        if (row.size == 1) Spacer(Modifier.size(cell.dp))
+                    }
+                }
+                if (cover.size <= 2) Spacer(Modifier.size(cell.dp))
+            }
+        }
+    }
+}
+
+/** The wide Play button at the head of a list: a full-radius pill in the highlight colour, 44 dp tall. */
+@Composable
+fun PlayPill(modifier: Modifier = Modifier, label: String = "Play", onClick: () -> Unit) {
+    Row(
+        modifier.height(DuetDimens.MinTouchTarget.dp).clip(duetShape(22)).background(DuetColors.Accent).pressScale()
+            .clickable(role = Role.Button, onClickLabel = label, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        Icon(DuetIcons.Play, contentDescription = null, tint = DuetColors.OnAccent, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(7.dp))
+        Text(label, style = DuetType.Chip.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold), color = DuetColors.OnAccent, maxLines = 1)
+    }
+}
+
 fun diagonal(vararg colors: Long): Brush = Brush.linearGradient(colors.map { Color(it) })
 
 data class MiniPlayerUi(
@@ -108,8 +164,9 @@ fun MiniPlayer(ui: MiniPlayerUi, onTogglePlay: () -> Unit, onOpen: () -> Unit, m
     // A card in the song's colour: artwork, title, previous / play / next as plain icons; a line of progress along the bottom edge.
     // Its size comes from the style: a flat slim bar, a card, or a large card.
     val size = app.duet.music.ui.theme.LocalStyle.current.miniSize
-    val (height, art) = when (size) { app.duet.music.ui.theme.MiniSize.Slim -> 56 to 40; app.duet.music.ui.theme.MiniSize.Card -> 64 to 48; app.duet.music.ui.theme.MiniSize.Large -> 84 to 64 }
-    val shape = if (size == app.duet.music.ui.theme.MiniSize.Slim) duetShape(0) else duetShape(12)
+    val (height, art) = when (size) { app.duet.music.ui.theme.MiniSize.Slim -> 56 to 40; app.duet.music.ui.theme.MiniSize.Card -> 54 to 40; app.duet.music.ui.theme.MiniSize.Large -> 84 to 64 }
+    // calc(var(--radius) * .85) in the design: a card with corners just softer than the page's own.
+    val shape = if (size == app.duet.music.ui.theme.MiniSize.Slim) duetShape(0) else duetShape(15)
     Box(
         modifier
             .fillMaxWidth()
@@ -134,15 +191,16 @@ fun MiniPlayer(ui: MiniPlayerUi, onTogglePlay: () -> Unit, onOpen: () -> Unit, m
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             androidx.compose.animation.Crossfade(ui.artworkUrl, label = "miniArt") { url ->
-                Artwork(url, placeholderArt(ui.trackKey), size = art, radius = 7)
+                // While a song plays the art rounds into a disc, as the design has it; paused it is a rounded square.
+                Artwork(url, seed = ui.trackKey, size = art, radius = if (ui.isPlaying) art / 2 else 7)
             }
             Column(Modifier.weight(1f)) {
-                Text(ui.title, style = DuetType.RowTitle.copy(fontSize = 14.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(ui.title, style = DuetType.RowTitle.copy(fontSize = 12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 // The artist on its own, with the service as a dot beside it instead of its name in words (D79).
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         ui.error ?: ui.artist.ifBlank { ui.sourceName }, color = DuetColors.TextDimOnTint,
-                        style = DuetType.RowSub.copy(fontSize = 12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        style = DuetType.RowSub.copy(fontSize = 10.5f.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
                     if (ui.error == null && ui.sourceIds.isNotEmpty()) {
@@ -233,8 +291,9 @@ enum class Tab(val label: String, val icon: ImageVector, val iconFilled: ImageVe
 fun TabBar(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier) {
     val style = app.duet.music.ui.theme.LocalStyle.current
     // Floating: a rounded see-through bar inset from the edges (Look Studio "Floating bar").
-    val bar = if (style.floatingTabs) Modifier.padding(start = 32.dp, end = 32.dp, bottom = 10.dp).fillMaxWidth().height(50.dp)
-        .clip(duetShape(12)).background(if (style.isLight) Color(0xE6FFFFFF) else Color(0xD91C1C20)).padding(horizontal = 8.dp)
+    // The design's floating bar: a full-radius pill 12 dp in from each edge, raised off the ground, 58 dp tall.
+    val bar = if (style.floatingTabs) Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp).fillMaxWidth().height(58.dp)
+        .clip(duetShape(999)).background(DuetColors.SurfaceRaised.copy(alpha = 0.9f)).padding(horizontal = 6.dp)
         else Modifier.fillMaxWidth().height(DuetDimens.TabBarHeight.dp).padding(horizontal = 12.dp, vertical = 6.dp)
     Row(
         modifier.then(bar),
