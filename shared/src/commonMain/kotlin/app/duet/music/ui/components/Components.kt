@@ -354,6 +354,7 @@ fun TabBar(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier
             val active = tab == selected
             // The open tab is filled and takes the highlight colour; the rest stay dim outlines.
             val tint by androidx.compose.animation.animateColorAsState(if (!active) DuetColors.TextDim else DuetColors.Accent, label = "tab")
+            val tabScale by androidx.compose.animation.core.animateFloatAsState(if (active) 1.12f else 1f, androidx.compose.animation.core.spring(dampingRatio = 0.55f, stiffness = 520f), label = "tabScale")
             val icon = if (active) tab.iconFilled else tab.icon
             Box(
                 Modifier.weight(1f).fillMaxHeight().heightIn(min = DuetDimens.MinTouchTarget.dp).clip(duetShape(12))

@@ -19,6 +19,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // Ask the display for its fastest refresh rate (120 Hz where supported).
+        window.attributes = window.attributes.apply { preferredRefreshRate = 120f }
         val graph = (application as DuetApplication).graph
         setContent { App(graph) }
         // Spotify's hidden Web Player lives in this window (invisible), so Chromium keeps it running.
