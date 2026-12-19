@@ -55,6 +55,7 @@ import app.duet.music.ui.components.EmptyState
 import app.duet.music.ui.components.ExplicitBadge
 import app.duet.music.ui.components.MigrateGlyph
 import app.duet.music.ui.components.PageScaffold
+import app.duet.music.ui.components.staggerReveal
 import app.duet.music.ui.components.PrimaryButton
 import app.duet.music.ui.components.RemoveDownloadDialog
 import app.duet.music.ui.components.SourceMarks
@@ -238,7 +239,7 @@ fun CollectionScreen(
                         val offline = t.key in savedKeys || (collection.sourceId == "local" && (collection.id == "downloaded" || collection.id == "cached"))
                         val menu = app.duet.music.ui.components.LocalTrackMenu.current
                         Row(
-                            Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(duetShape(8))
+                            Modifier.fillMaxWidth().staggerReveal(i).heightIn(min = 56.dp).clip(duetShape(8))
                                 .then(if (editing) Modifier else Modifier.swipeToQueue { onAddToQueue(t) })
                                 .then(if (editing) Modifier else Modifier.trackClick(t) { onPlay(shown, i) }).padding(vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -300,7 +301,7 @@ fun CollectionScreen(
                         }
                         itemsIndexed(recommended, key = { _, t -> "rec-" + t.key }) { i, t ->
                             Row(
-                                Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(duetShape(8))
+                                Modifier.fillMaxWidth().staggerReveal(i).heightIn(min = 56.dp).clip(duetShape(8))
                                     .trackClick(t) { onPlay(recommended, i) }.padding(vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),

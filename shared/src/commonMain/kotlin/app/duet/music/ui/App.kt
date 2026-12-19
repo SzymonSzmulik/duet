@@ -58,7 +58,6 @@ import app.duet.music.ui.player.LyricsScreen
 import app.duet.music.ui.player.NowPlayingScreen
 import app.duet.music.ui.player.SaveUi
 import app.duet.music.settings.Flag
-import app.duet.music.settings.HomeSection
 import app.duet.music.extension.Capability
 import app.duet.music.domain.Track
 import app.duet.music.ui.player.QueueSheet
@@ -85,8 +84,7 @@ sealed interface Page {
     data object History : Page
     data object Stats : Page
     data object Settings : Page
-    /** One group of settings, opened from the Settings menu. */
-    data class SettingsGroup(val group: app.duet.music.ui.settings.SettingsGroup) : Page
+    data object Migration : Page
     data object ErrorCodes : Page
     data object Sound : Page
     data object Car : Page
@@ -101,10 +99,8 @@ sealed interface Page {
  */
 fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> = emptyList(), desktop: Boolean = false, commands: app.duet.music.ui.desktop.AppCommands? = null, intro: Boolean = true, initialTutorialStep: Int = 0) {
     // Fixed Material 3 cinematic look: no themes, no style editor, no custom looks (D82).
-    val style = app.duet.music.ui.theme.DefaultStyle
-    val accent = style.accent
     val menuTrack = remember { mutableStateOf<Track?>(null) }
-    DuetTheme(accent = Color(accent), style = style) {
+    DuetTheme {
       // The UI follows the window: a small window gets a small UI (60%), a big or ultrawide one a larger one (up to 120%).
       val baseDensity = androidx.compose.ui.platform.LocalDensity.current
       val windowScale = if (desktop) androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.let { sz ->
@@ -119,7 +115,14 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
           // The Mac title bar's height is fixed in screen points, so it is divided by the UI's scale.
           app.duet.music.ui.desktop.LocalTitleBarInset provides (app.duet.music.ui.desktop.LocalTitleBarInset.current.value / windowScale).dp) {
         var tab by rememberSaveable { mutableStateOf(initialTab) }
-        val pages = remember { mutableStateListOf<Page>().apply { addAll(initialPages) } }
+        // Keep the open pages across Activity recreation / process death, so swiping home to the
+        // launcher and coming back does not look like the app refreshed and reset to Home.
+        val pages = rememberSaveable(
+            saver = androidx.compose.runtime.saveable.Saver(
+                save = { list -> ArrayList(list.map(::pageKey)) },
+                restore = { keys -> mutableStateListOf<Page>().apply { keys.forEach { k -> pageFromKey(k)?.let(::add) } } },
+            ),
+        ) { mutableStateListOf<Page>().apply { addAll(initialPages) } }
         val scope = androidx.compose.runtime.rememberCoroutineScope()
         // A song's artist line and "Go to artist": the artist's page on the song's own service (or another).
         val openArtist: (Track) -> Unit = { t -> scope.launch { app.duet.music.search.findArtist(graph.sources, t)?.let { pages += Page.CollectionPage(it) } } }
@@ -176,9 +179,8 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
                     exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut(),
                 ) {
                     lastMini?.let { m ->
-                        val flush = app.duet.music.ui.theme.LocalStyle.current.miniSize == app.duet.music.ui.theme.MiniSize.Slim
-                        Box(Modifier.fillMaxWidth().background(bottom).padding(start = if (flush) 0.dp else 12.dp, end = if (flush) 0.dp else 12.dp, bottom = if (flush) 0.dp else 10.dp)) {
-                            MiniPlayer(m, onTogglePlay = graph.player::togglePlayPause, onOpen = { pages += Page.NowPlaying }, onPrevious = graph.player::previous, onNext = graph.player::next,
+                        Box(Modifier.fillMaxWidth().background(bottom).padding(start = 12.dp, end = 12.dp, bottom = 10.dp)) {
+                            MiniPlayer(m, onTogglePlay = graph.player::togglePlayPause, onOpen = { pages += Page.NowPlaying },
                                 liked = player.track?.takeUnless { Capability.LiveRadio in (graph.sources[it.sourceId]?.manifest?.capabilities ?: emptySet()) }
                                     ?.let { t -> graph.likes.list.collectAsState().value.any { it.key == t.key } },
                                 onToggleLike = { player.track?.let(like) })
@@ -221,6 +223,7 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
                     pages += if (id != null) Page.PlaylistPage(id) else Page.Liked
                 }
                 app.duet.music.ui.components.TutorialTarget.Settings -> pages += Page.Settings
+                app.duet.music.ui.components.TutorialTarget.Migration -> pages += Page.Migration
                 app.duet.music.ui.components.TutorialTarget.ErrorCodes -> pages += Page.ErrorCodes
             }
         }
@@ -239,10 +242,6 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
         val nothingQueued = player.track == null
         LaunchedEffect(nothingQueued) { if (nothingQueued) { pages.remove(Page.NowPlaying); pages.remove(Page.Lyrics) } }
 
-        // Every screen's ground takes the playing song's colour.
-        val groundTint = player.track?.let { app.duet.music.ui.player.rememberArtColor(it.artworkUrl, fallback = DuetColors.Ground) }
-        val animatedTint = groundTint?.let { androidx.compose.animation.animateColorAsState(it, androidx.compose.animation.core.tween(700), label = "ground").value }
-        androidx.compose.runtime.CompositionLocalProvider(app.duet.music.ui.theme.LocalGroundTint provides animatedTint) {
         // The Mac menu bar's commands (Search, Settings, Now Playing, Lyrics).
         if (commands != null) LaunchedEffect(commands) {
             commands.flow.collect { c ->
@@ -286,10 +285,9 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
                       var homeOnly by rememberSaveable { mutableStateOf<String?>(null) }
                       val keep: (String) -> Boolean = { homeOnly == null || it == homeOnly }
                       val recent = graph.history.recent.collectAsState().value.filter { keep(it.sourceId) }
-                      val hidden by graph.settings.hiddenSections.collectAsState()
                       val quickPicks = graph.home.quickPicks.collectAsState().value.filter { keep(it.sourceId) }
                       val shelves = graph.home.visibleShelves(graph.home.shelves.collectAsState().value, quickPicks)
-                          .filter { keep(it.sourceId) && "${it.sourceId}:${it.title}" !in hidden }
+                          .filter { keep(it.sourceId) }
                       val saved = graph.downloads?.saved?.collectAsState()?.value.orEmpty().filter { keep(it.sourceId) }
                       val radioSeeds = graph.home.radioSeeds(recent)
                       var mixCounts by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
@@ -350,7 +348,8 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
                               t.key, t.title, t.artworkUrl, subtitle = "Song · " + t.artist, sourceIds = listOf(t.sourceId),
                           ) { graph.player.playAll(recent, i) }
                       }
-                      val shortcuts = (listOfNotNull(likedShortcut, artistShortcut, albumShortcut, servicePlaylistShortcut) + duetShortcuts + recentShortcuts)
+                      // The design's tile order: artist, album, playlist, Liked Songs.
+                      val shortcuts = (listOfNotNull(artistShortcut, albumShortcut, servicePlaylistShortcut, likedShortcut) + duetShortcuts + recentShortcuts)
                           .distinctBy { it.key }.take(4)
                       val mixes = duetPlaylists.reversed().take(8).map { p ->
                           app.duet.music.ui.home.HomeShortcut(
@@ -365,26 +364,16 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
                               services = graph.sources.music.filter { it.account?.signedIn?.collectAsState()?.value /* recompose on sign-in */; it.playableNow }.map { Triple(it.manifest.id, it.shortName, it.color) },
                               only = homeOnly,
                               quickPicks = quickPicks,
-                              showQuickPicks = HomeSection.QuickPicks.id !in hidden,
-                              showJumpBackIn = HomeSection.JumpBackIn.id !in hidden,
-                              showSaved = HomeSection.Saved.id !in hidden,
-                              showRecent = HomeSection.Recent.id !in hidden,
                               radioSeeds = radioSeeds,
                               mixCounts = mixCounts,
                               mixes = mixes,
-                              showRadio = HomeSection.Radio.id !in hidden,
-                              userName = graph.sources.music.firstNotNullOfOrNull { p ->
-                                  p.account?.status?.collectAsState()?.value?.takeIf { it.startsWith("Signed in as ") }?.removePrefix("Signed in as ")
-                              },
                               shortcuts = shortcuts,
-                              boxes = graph.settings.homeBoxes.collectAsState().value,
                               // The design keeps this card at the top of Home whether or not something is loaded.
-                              resume = if (HomeSection.Resume.id in hidden) null else player.track ?: recent.firstOrNull(),
+                              resume = player.track ?: recent.firstOrNull(),
                               resumePositionMs = if (player.track != null) player.positionMs else 0L,
                           ),
                           onSeeAll = { tab = Tab.Library },
                           onStartRadio = { seed -> scope.launch { graph.player.playAll(graph.home.radioFor(seed), 0) } },
-                          onCarMode = { pages += Page.Car },
                           onService = { homeOnly = it },
                           contentPadding = bottomSpace,
                           onProfile = { showProfile = true },
@@ -525,8 +514,7 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
                                   app.duet.music.ui.car.CarList("Stations", DuetIcons.Radio, graph.favouriteStations.list.collectAsState().value)
                                       .takeIf { it.songs.isNotEmpty() },
                                   app.duet.music.ui.car.CarList("Quick picks", DuetIcons.Library, quick),
-                                  app.duet.music.ui.car.CarList("Mix", DuetIcons.Radio, radio)
-                                      .takeIf { HomeSection.Radio.id !in graph.settings.hiddenSections.collectAsState().value },
+                                  app.duet.music.ui.car.CarList("Mix", DuetIcons.Radio, radio),
                                   app.duet.music.ui.car.CarList("Recent", DuetIcons.Repeat, recent),
                                   app.duet.music.ui.car.CarList("Downloaded", DuetIcons.Download, downloaded),
                               ),
@@ -547,7 +535,8 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
                       }
                       is Page.PlaylistPage -> app.duet.music.ui.library.PlaylistScreen(page.id, graph.playlists, graph.sources, player.track?.key,
                           onPlay = graph.player::playAll, onBack = close, downloads = graph.downloads,
-                          onAddToQueue = graph.player::addToQueue, playing = player.status == PlaybackStatus.Playing)
+                          onAddToQueue = graph.player::addToQueue, playing = player.status == PlaybackStatus.Playing,
+                          onMigrate = { pages += Page.Migration })
                       Page.Liked -> CollectionScreen(
                           app.duet.music.domain.Collection("local", "liked", app.duet.music.domain.SearchKind.Playlists, "Liked Songs", "You"),
                           graph.sources, player.track?.key, onPlay = graph.player::playAll, onBack = close,
@@ -586,20 +575,21 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
                           playing = player.status == PlaybackStatus.Playing, onAddToQueue = graph.player::addToQueue)
                       Page.Lyrics -> app.duet.music.ui.theme.OnArtTheme { LyricsScreen(player, graph.lyrics, graph.player, onClose = close) }
                       Page.ErrorCodes -> app.duet.music.ui.settings.ErrorCodesScreen(onBack = close)
-                      Page.Settings, is Page.SettingsGroup -> SettingsScreen(
+                      Page.Migration -> app.duet.music.ui.settings.MigrationScreen(
+                          sources = graph.sources,
+                          playlists = graph.playlists,
+                          libraryItems = graph.library.items.collectAsState().value,
+                          onBack = close,
+                      )
+                      Page.Settings -> SettingsScreen(
                           graph.settings, graph.sources, graph.appVersion,
                           onOpenErrorCodes = { pages += Page.ErrorCodes },
-                          group = (page as? Page.SettingsGroup)?.group,
-                          onOpenGroup = { pages += Page.SettingsGroup(it) },
                           onBack = close, onOpenSource = { pages += Page.Source(it) },
                           downloads = graph.downloads,
                           cache = graph.cache,
-                          shelves = graph.home.shelves.collectAsState().value,
-                          onOpenSound = { pages += Page.Sound },
-                          onOpenCarMode = { pages += Page.Car },
                           updates = graph.updates,
-                          releases = graph.releases,
                           onShowTutorial = { pages.clear(); tab = Tab.Home; graph.settings.replayTutorial() },
+                          onMovePlaylists = { pages += Page.Migration },
                       )
                       is Page.Source -> graph.sources[page.id]?.let { SourceScreen(it, graph.settings, onBack = close) }
                   } } }
@@ -636,7 +626,6 @@ fun App(graph: DuetGraph, initialTab: Tab = Tab.Home, initialPages: List<Page> =
           androidx.compose.animation.AnimatedVisibility(
               visible = loading, enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(450)),
           ) { app.duet.music.ui.components.LoadingScreen() }
-        }
         }
 
         var savingQueue by remember { mutableStateOf(false) }
@@ -900,6 +889,61 @@ private fun saveButton(graph: DuetGraph, track: Track?): SaveUi? {
         p != null -> SaveUi(if (p < 0) "Saving…" else "Saving ${(p * 100).toInt()}%") { }
         else -> SaveUi("Save") { downloads.download(track) }
     }
+}
+
+/** Escapes a field for the saved page token; '|' separates fields, '%' escapes both. */
+private fun escField(s: String): String = s.replace("%", "%25").replace("|", "%7C")
+private fun unescField(s: String): String = s.replace("%7C", "|").replace("%25", "%")
+
+/** A page as one string Bundle can restore after process death. */
+private fun pageKey(p: Page): String = when (p) {
+    Page.NowPlaying -> "np"
+    Page.Lyrics -> "ly"
+    is Page.LocalPage -> if (p.cached) "local|cache" else "local|downloads"
+    is Page.PlaylistPage -> "playlist|" + escField(p.id)
+    Page.Liked -> "liked"
+    Page.History -> "history"
+    Page.Stats -> "stats"
+    Page.Settings -> "settings"
+    Page.Migration -> "migration"
+    Page.ErrorCodes -> "errors"
+    Page.Sound -> "sound"
+    Page.Car -> "car"
+    is Page.Source -> "source|" + escField(p.id)
+    is Page.CollectionPage -> listOf(
+        "collection", escField(p.collection.sourceId), escField(p.collection.id), p.collection.kind.name,
+        escField(p.collection.title), escField(p.collection.subtitle), escField(p.collection.artworkUrl ?: ""),
+    ).joinToString("|")
+}
+
+private fun pageFromKey(key: String): Page? {
+    val f = key.split('|')
+    return runCatching {
+        when (f[0]) {
+            "np" -> Page.NowPlaying
+            "ly" -> Page.Lyrics
+            "local" -> Page.LocalPage(cached = f[1] == "cache")
+            "playlist" -> Page.PlaylistPage(unescField(f[1]))
+            "liked" -> Page.Liked
+            "history" -> Page.History
+            "stats" -> Page.Stats
+            "settings" -> Page.Settings
+            "migration" -> Page.Migration
+            "errors" -> Page.ErrorCodes
+            "sound" -> Page.Sound
+            "car" -> Page.Car
+            "source" -> Page.Source(unescField(f[1]))
+            "collection" -> Page.CollectionPage(
+                app.duet.music.domain.Collection(
+                    sourceId = unescField(f[1]), id = unescField(f[2]),
+                    kind = app.duet.music.domain.SearchKind.valueOf(f[3]),
+                    title = unescField(f[4]), subtitle = unescField(f[5]),
+                    artworkUrl = unescField(f[6]).ifEmpty { null },
+                ),
+            )
+            else -> null
+        }
+    }.getOrNull()
 }
 
 private fun PlayerState.toMiniPlayerUi(sources: SourceRegistry): MiniPlayerUi? {

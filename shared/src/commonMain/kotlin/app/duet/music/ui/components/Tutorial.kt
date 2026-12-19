@@ -58,7 +58,7 @@ import app.duet.music.ui.theme.duetShape
 import app.duet.music.ui.theme.DuetType
 
 /** The screen behind each step of the interactive tour. */
-enum class TutorialTarget { Home, Search, Library, Player, Like, Playlist, Settings, ErrorCodes }
+enum class TutorialTarget { Home, Search, Library, Player, Like, Playlist, Settings, ErrorCodes, Migration }
 
 /** The spotlight hole for a tour step, as fractions of the screen (0..1). */
 data class Spotlight(val x: Float, val y: Float, val w: Float, val h: Float)
@@ -112,6 +112,11 @@ fun tutorialSteps(hasTrack: Boolean): List<TutorialStep> = listOf(
         "Errors pop out with a code",
         "Errors slide in at the top with a code. Look up what it means here in Settings > Error codes.",
         TutorialTarget.ErrorCodes, Spotlight(0.05f, 0.14f, 0.90f, 0.42f),
+    ),
+    TutorialStep(
+        "Move playlists between services",
+        "Settings > Playlists moves a playlist from YouTube Music to Spotify or back: Duet matches each song on the other service and saves the matches as a new playlist.",
+        TutorialTarget.Migration, Spotlight(0.03f, 0.10f, 0.94f, 0.58f),
     ),
 )
 

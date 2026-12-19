@@ -26,7 +26,6 @@ import app.duet.music.player.PlaybackStatus
 import app.duet.music.player.playFromVoice
 import app.duet.music.sources.radio.RadioProvider
 import app.duet.music.settings.Flag
-import app.duet.music.settings.HomeSection
 import app.duet.music.lyrics.LyricsService
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
@@ -189,15 +188,13 @@ class PlaybackService : MediaLibraryService() {
                 parentId == HOME -> {
                     val quick = g.home.quickPicks.value
                     val shelves = g.home.visibleShelves(g.home.shelves.value, quick)
-                    val hidden = g.settings.hiddenSections.value
                     ok(buildList {
                         // Quick picks play straight from Home: one tap, no folder to open first.
                         quick.take(8).forEachIndexed { i, t -> add(song(remember("quick", quick, i), t, group = "Quick picks")) }
                         val seeds = g.home.radioSeeds(g.history.recent.value)
-                        if (HomeSection.Radio.id !in hidden && seeds.isNotEmpty())
+                        if (seeds.isNotEmpty())
                             add(folder(MIXES, "Mixes", subtitle = "Songs like the ones you played", style = STYLE_GRID, art = seeds.first().artworkUrl, group = "More"))
                         shelves.forEachIndexed { i, sh ->
-                            if ("${sh.sourceId}:${sh.title}" in hidden) return@forEachIndexed
                             add(folder(SHELF_PREFIX + i, sh.title, style = STYLE_GRID,
                                 art = sh.collections.firstOrNull()?.artworkUrl ?: sh.songs.firstOrNull()?.artworkUrl, group = "More"))
                         }

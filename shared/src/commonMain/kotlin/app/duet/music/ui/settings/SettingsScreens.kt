@@ -121,19 +121,9 @@ fun ProfileSheet(sources: SourceRegistry, onOpenSettings: () -> Unit, onOpenSour
     }
 }
 
-/** The pages the Settings menu opens, in menu order. */
-enum class SettingsGroup(val title: String, val icon: ImageVector) {
-    Playback("Playback", DuetIcons.Play),
-    HomePage("Home page", DuetIcons.Home),
-    Services("Music services", DuetIcons.Extension),
-    Storage("Downloads and storage", DuetIcons.Download),
-    Releases("Releases", DuetIcons.Share),
-    About("About", DuetIcons.Info),
-}
-
 /**
- * Settings: a short menu of groups under headings (the owner's reference: Metrolist/SpatialFlow);
- * each group opens as its own page. [group] null shows the menu.
+ * Settings: one scrolling page, as the HTML has it: profile, Accounts, Playback, Downloads,
+ * Playlists and About, each group in a rounded card.
  */
 @Composable
 fun SettingsScreen(
@@ -142,101 +132,54 @@ fun SettingsScreen(
     appVersion: String,
     onBack: () -> Unit,
     onOpenSource: (String) -> Unit,
-    group: SettingsGroup? = null,
-    onOpenGroup: (SettingsGroup) -> Unit = {},
     downloads: Downloads? = null,
     cache: app.duet.music.library.MediaCache? = null,
-    /** The services' Home shelves right now, so each can be turned off. */
-    shelves: List<app.duet.music.domain.Shelf> = emptyList(),
-    onOpenSound: () -> Unit = {},
-    onOpenCarMode: () -> Unit = {},
     updates: AppUpdates? = null,
-    releases: ReleaseControls? = null,
     onShowTutorial: () -> Unit = {},
     onOpenErrorCodes: () -> Unit = {},
-    /** Opens the playlist migration page; null shows a placeholder note until that page exists. */
-    onMovePlaylists: (() -> Unit)? = null,
+    /** Opens the playlist migration page. */
+    onMovePlaylists: () -> Unit,
 ) {
-    if (group == null) {
-        // One scrolling page, as the design has it: profile, then every group in a rounded card.
-        app.duet.music.ui.components.PageChrome(onBack) {
-            Column(
-                Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())
-                    .padding(bottom = app.duet.music.ui.theme.DuetDimens.BottomSpace.dp),
-            ) {
-                Text(
-                    DuetType.titled("Settings"), style = DuetType.ScreenTitle,
-                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 14.dp),
-                )
-                ProfileRow(sources)
-                Heading("Accounts")
-                SettingsCard {
-                    orderedServices(sources).forEach { p -> ServiceRow(p) { onOpenSource(p.manifest.id) } }
-                }
-                Heading("Playback")
-                PlaybackGroup(settings)
-                if (downloads != null || cache != null) { Heading("Downloads"); StorageGroup(settings, downloads, cache) }
-                Heading("Playlists")
-                PlaylistsGroup(onMovePlaylists)
-                Heading("About")
-                AboutGroup(appVersion, updates, sources, onShowTutorial, onOpenErrorCodes)
+    // One scrolling page, as the design has it: profile, then every group in a rounded card.
+    app.duet.music.ui.components.PageChrome(onBack) {
+        Column(
+            Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())
+                .padding(bottom = app.duet.music.ui.theme.DuetDimens.BottomSpace.dp),
+        ) {
+            Text(
+                DuetType.titled("Settings"), style = DuetType.ScreenTitle,
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 14.dp),
+            )
+            ProfileRow(sources)
+            Heading("Accounts")
+            SettingsCard {
+                orderedServices(sources).forEach { p -> ServiceRow(p) { onOpenSource(p.manifest.id) } }
             }
-        }
-        return
-    }
-    PageScaffold(group.title, onBack) {
-        when (group) {
-            SettingsGroup.HomePage -> HomeGroup(settings, sources, shelves)
-            SettingsGroup.Playback -> PlaybackGroup(settings)
-            SettingsGroup.Services -> Column {
-                // One action for every account at once, behind a question, because it cannot be undone in a tap.
-                val connected = connectedServices(sources)
-                SettingsCard {
-                    orderedServices(sources).forEach { p ->
-                        ServiceRow(p) { onOpenSource(p.manifest.id) }
-                    }
-                    if (connected.isNotEmpty()) {
-                        var confirm by remember { mutableStateOf(false) }
-                        NavRow(title = "Sign out of all accounts", detail = "Signs out of " + connected.joinToString(", ") { it.manifest.name }, icon = DuetIcons.Clear, danger = true) { confirm = true }
-                        if (confirm) app.duet.music.ui.components.ConfirmDialog(
-                            "Sign out of all accounts?",
-                            "Duet will sign out of " + connected.joinToString(", ") { it.manifest.name } + ". Your downloads and playlists stay on this device.",
-                            "Sign out",
-                            onConfirm = { connected.forEach { it.account?.signOut() }; confirm = false },
-                            onDismiss = { confirm = false },
-                        )
-                    }
-                }
-            }
-            SettingsGroup.Storage -> StorageGroup(settings, downloads, cache)
-            SettingsGroup.Releases -> if (releases != null) ReleasesSection(releases) else ReleasesUnavailable()
-            SettingsGroup.About -> AboutGroup(appVersion, updates, sources, onShowTutorial, onOpenErrorCodes)
+            Heading("Playback")
+            PlaybackGroup(settings)
+            if (downloads != null || cache != null) { Heading("Downloads"); StorageGroup(settings, downloads, cache) }
+            Heading("Playlists")
+            PlaylistsGroup(onMovePlaylists)
+            Heading("About")
+            AboutGroup(appVersion, updates, sources, onShowTutorial, onOpenErrorCodes)
         }
     }
 }
 
 @Composable
-private fun PlaylistsGroup(onMovePlaylists: (() -> Unit)?) {
-    var notReady by remember { mutableStateOf(false) }
+private fun PlaylistsGroup(onMovePlaylists: () -> Unit) {
     SettingsCard {
         NavRow(
             title = "Move playlists between services",
             detail = "YouTube Music \u2194 Spotify",
             icon = DuetIcons.Repeat,
-        ) { if (onMovePlaylists != null) onMovePlaylists() else notReady = true }
+            onClick = onMovePlaylists,
+        )
     }
-    if (notReady) androidx.compose.material3.AlertDialog(
-        onDismissRequest = { notReady = false },
-        containerColor = DuetColors.SurfaceRaised,
-        titleContentColor = DuetColors.Text,
-        title = { Text("Move playlists") },
-        text = { Text("Moving playlists between services is not ready yet.", color = DuetColors.TextDim) },
-        confirmButton = { androidx.compose.material3.TextButton(onClick = { notReady = false }) { Text("OK", color = DuetColors.Accent) } },
-    )
 }
 
 @Composable
-private fun PlaybackGroup(settings: AppSettings, onOpenSound: (() -> Unit)? = null, onOpenCarMode: (() -> Unit)? = null) {
+private fun PlaybackGroup(settings: AppSettings) {
     val videoOn by settings.flag(Flag.VideoPlayback).collectAsState()
     val saver by settings.flag(Flag.DataSaver).collectAsState()
     val stopOnSwipe by settings.flag(Flag.StopWhenSwiped).collectAsState()
@@ -273,65 +216,6 @@ private fun PlaybackGroup(settings: AppSettings, onOpenSound: (() -> Unit)? = nu
                     settings.setFlag(Flag.StopWhenSwiped, it)
                     // Android still reads the old inverse flag until its service moves over.
                     settings.setFlag(Flag.KeepPlayingInBackground, !it)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun HomeGroup(settings: AppSettings, sources: SourceRegistry, shelves: List<app.duet.music.domain.Shelf>) {
-    Column {
-        val hidden by settings.hiddenSections.collectAsState()
-        var showMore by remember { mutableStateOf(false) }
-        var addingBox by remember { mutableStateOf<String?>(null) }
-        SettingsCard {
-            listOf(
-                app.duet.music.settings.HomeSection.Resume to "Pick up where you left off",
-                app.duet.music.settings.HomeSection.Radio to "Your playlists and radio mixes",
-                app.duet.music.settings.HomeSection.JumpBackIn to "Tiles for playlists, albums and artists",
-                app.duet.music.settings.HomeSection.Recent to "Your latest songs",
-            ).forEach { (sec, detail) ->
-                SwitchRow(sec.title, detail, on = sec.id !in hidden, icon = DuetIcons.Home) { settings.setSectionShown(sec.id, it) }
-            }
-        }
-        Section("Home boxes")
-        SettingsCard {
-            NavRow(title = "Add album box", detail = "Pin an album to Home", icon = DuetIcons.Add) { addingBox = "album" }
-            NavRow(title = "Add text box", detail = "Write a note on Home", icon = DuetIcons.Add) { addingBox = "text" }
-        }
-        addingBox?.let { kind ->
-            app.duet.music.ui.library.NameDialog(
-                if (kind == "album") "Add album box" else "Add text box", "",
-                onDone = { value ->
-                    addingBox = null
-                    val text = value.trim().replace('\n', ' ')
-                    if (text.isNotEmpty()) settings.addHomeBox("$kind|$text")
-                },
-                onDismiss = { addingBox = null },
-            )
-        }
-        Spacer(Modifier.height(12.dp))
-        SettingsCard {
-            NavRow(
-                title = "More sections",
-                detail = if (showMore) "Tap to hide" else "Quick picks, Saved on this phone and service shelves",
-                icon = DuetIcons.Home,
-            ) { showMore = !showMore }
-        }
-        if (showMore) {
-            val shelfIds = (shelves.map { "${it.sourceId}:${it.title}" } + hidden.filter { ':' in it && it.substringBefore(':').contains('.') }).distinct()
-            SettingsCard {
-                SwitchRow(app.duet.music.settings.HomeSection.QuickPicks.title, "", on = app.duet.music.settings.HomeSection.QuickPicks.id !in hidden, icon = DuetIcons.Home) {
-                    settings.setSectionShown(app.duet.music.settings.HomeSection.QuickPicks.id, it)
-                }
-                SwitchRow(app.duet.music.settings.HomeSection.Saved.title, "", on = app.duet.music.settings.HomeSection.Saved.id !in hidden, icon = DuetIcons.Home) {
-                    settings.setSectionShown(app.duet.music.settings.HomeSection.Saved.id, it)
-                }
-                shelfIds.forEach { id ->
-                    val source = sources[id.substringBeforeLast(':').substringBefore(':')]
-                    val title = id.substringAfter(':')
-                    SwitchRow(title, source?.manifest?.name ?: "", on = id !in hidden, icon = DuetIcons.Extension) { settings.setSectionShown(id, it) }
                 }
             }
         }
@@ -590,13 +474,6 @@ private fun flagIcon(f: Flag): ImageVector = when (f) {
     Flag.AutoplayWhenQueueEnds, Flag.VideoPlayback -> DuetIcons.Play
 }
 
-@Composable
-private fun MenuCard(group: SettingsGroup, onOpen: (SettingsGroup) -> Unit) = MenuCard(group.title, group.icon) { onOpen(group) }
-
-/** One menu entry: the same plain row as on the Settings pages (icon, title, chevron). */
-@Composable
-private fun MenuCard(title: String, icon: ImageVector, onClick: () -> Unit) = NavRow(title, "", icon = icon, onClick = onClick)
-
 /** One source's own page: account, its settings, and what it is allowed to do (SPEC §3b). */
 @Composable
 fun SourceScreen(provider: SourceProvider, settings: AppSettings, onBack: () -> Unit) {
@@ -797,53 +674,6 @@ internal fun formatBytes(b: Long): String = when {
 private fun accountStatusOf(p: SourceProvider): String =
     p.account?.status?.collectAsState()?.value ?: p.accountStatus
 
-/** Shown on builds without release controls (anything but Duet Owner). */
-@Composable
-private fun ReleasesUnavailable() {
-    SettingsCard {
-        InfoRow("Releases", "Not available", icon = DuetIcons.Info)
-        Text(
-            "Release controls are only available in the Duet Owner build.",
-            style = DuetType.RowSub, color = DuetColors.TextDim,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-        )
-    }
-}
-
-/** Duet Owner: what testers and everyone have, and buttons to send the owner build on. */
-@Composable
-private fun ReleasesSection(releases: ReleaseControls) {
-    LaunchedEffect(Unit) { releases.refresh() }
-    val r by releases.releases.collectAsState()
-    val busy by releases.busy.collectAsState()
-    val message by releases.message.collectAsState()
-    val owner = r?.owner
-    fun shown(info: app.duet.music.update.UpdateInfo?) = info?.versionName?.takeIf { it.isNotBlank() } ?: "—"
-    SettingsCard {
-        InfoRow("Owner", shown(owner), icon = DuetIcons.Info)
-        InfoRow("Testers", shown(r?.testers), icon = DuetIcons.Info)
-        InfoRow("Everyone", shown(r?.everyone), icon = DuetIcons.Info)
-        if (owner != null && owner.versionCode > 0) {
-            if (owner.versionCode > (r?.testers?.versionCode ?: 0)) {
-                NavRow(title = "Send ${owner.versionName} to testers", detail = if (busy) "Sending…" else "", icon = DuetIcons.Person) {
-                    releases.send(ReleaseControls.Target.Testers)
-                }
-            }
-            if (owner.versionCode > (r?.everyone?.versionCode ?: 0)) {
-                var confirm by remember(owner.versionCode) { mutableStateOf(false) }
-                NavRow(
-                    title = if (confirm) "Tap again to release" else "Release ${owner.versionName} to everyone",
-                    detail = if (busy) "Sending…" else "",
-                    icon = DuetIcons.Download,
-                ) { if (confirm) { releases.send(ReleaseControls.Target.Everyone); confirm = false } else confirm = true }
-            }
-        }
-        if (message.isNotEmpty()) {
-            Text(message, style = DuetType.RowSub, color = DuetColors.TextDim, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
-        }
-    }
-}
-
 @Composable
 private fun Section(title: String) = Heading(title)
 
@@ -862,7 +692,7 @@ private fun InfoRow(title: String, value: String, icon: ImageVector? = null) {
 
 @Composable
 private fun NavRow(title: String, detail: String, dot: Color? = null, icon: ImageVector? = null, danger: Boolean = false, onClick: () -> Unit) {
-    val dangerColor = if (app.duet.music.ui.theme.LocalStyle.current.isLight) Color(0xFFC62828) else Color(0xFFFF6B6B)
+    val dangerColor = Color(0xFFFF6A5C)
     val titleColor = if (danger) dangerColor else DuetColors.Text
     Row(
         Modifier.fillMaxWidth().heightIn(min = DuetDimens.MinTouchTarget.dp)

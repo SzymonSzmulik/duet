@@ -11,9 +11,11 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -25,132 +27,40 @@ import app.duet.music.resources.satoshi_medium
 import app.duet.music.resources.satoshi_regular
 import org.jetbrains.compose.resources.Font
 
-/** The highlight colour: white on the Default dark ground (the prototype's #ececef). */
-val LocalAccent = staticCompositionLocalOf { Color(0xFFECECEF) }
-
-/** The one fixed look of the app. */
-val LocalStyle = staticCompositionLocalOf { DefaultStyle }
-
-/** The playing song's artwork colour, when something plays. */
-val LocalGroundTint = androidx.compose.runtime.compositionLocalOf<Color?> { null }
-
-enum class HomeLayout { Tiles, List, Big }
-enum class PlayerBackground { Ground, Blur, Cover }
-enum class PlayStyle { Filled, Outline, Icon, Glass }
-enum class SeekStyle { Bar, Line, Dots }
-enum class MiniSize { Slim, Card, Large }
-enum class Spacing(val gap: Int) { Compact(14), Comfy(22), Airy(30) }
-enum class BgEffect { Flat, Glow, Aurora, Blur, Grain, Vignette, Dots }
-enum class CoverShadow(val dp: Int) { None(0), Soft(12), Deep(28) }
-enum class HomeHeader { Greeting, Title, Name, None }
-enum class PlaySize(val scale: Float) { Small(0.76f), Medium(1f), Large(1.24f) }
-enum class CoverPosition { Top, Center, Bottom }
-enum class PlayerBelow { Icons, Lyrics, Next, Nothing }
-enum class MiniColor { Song, Glass, Plain }
-
 /**
- * The fixed design tokens of the Default UI, read from design/duet-new-ui/index.html:
- * dark #111114 ground, #18181D surfaces, #222228 raised cards, 19px corners, 1.05 text scale,
- * Satoshi, neutral #ECECEF highlight. The extra fields keep the old screens compiling while the
- * rebuild lands; only DefaultStyle (the values below) is ever used (D82).
+ * The one fixed look of the app, taken from design/duet-new-ui/index.html Default:
+ * #111114 ground, #18181D surfaces, #222228 raised cards, white 9% hairline, #F2F2F4 text,
+ * #A4A4AE dim text, #ECECEF highlight, 19 px corners, Satoshi, 1.05 text scale, flat ground (D82).
  */
-data class DuetStyle(
-    val id: String = "default",
-    val name: String = "Default",
-    val isLight: Boolean = false,
-    val accent: Long = 0xFFECECEF,
-    val onAccent: Color = Color(0xFF111111),
-    val ground: Color = Color(0xFF111114),
-    val surface: Color = Color(0xFF18181D),
-    val surfaceRaised: Color = Color(0xFF222228),
-    val line: Color = Color(0x17FFFFFF),
-    val text: Color = Color(0xFFF2F2F4),
-    val textDim: Color = Color(0xFFA4A4AE),
-    val miniPlayerTint: Color = Color(0xEB222228),
-    val textDimOnTint: Color = Color(0xFFB0B0BA),
-    val roundness: Float = 1f,
-    val lookName: String = "Default",
-    val capsTitles: Boolean = false,
-    val lightTitles: Boolean = false,
-    val textScale: Float = 1.05f,
-    val songWash: Float = 0f,
-    val bgEffect: BgEffect = BgEffect.Flat,
-    val accentEverywhere: Boolean = true,
-    val home: HomeLayout = HomeLayout.Tiles,
-    val miniColor: MiniColor = MiniColor.Plain,
-    val miniPrevious: Boolean = false,
-    val floatingTabs: Boolean = true,
-    val tabLabels: Boolean = true,
-    val playerBackground: PlayerBackground = PlayerBackground.Ground,
-    val play: PlayStyle = PlayStyle.Filled,
-    val seek: SeekStyle = SeekStyle.Bar,
-    val playerMargin: Int = 24,
-    val miniSize: MiniSize = MiniSize.Card,
-    val spacing: Spacing = Spacing.Comfy,
-    val coverSize: Float = 0.91f,
-    val serviceSwitch: Boolean = true,
-    val serviceChips: Boolean = false,
-    val miniLike: Boolean = true,
-    val coverShadow: CoverShadow = CoverShadow.Deep,
-    val homeHeader: HomeHeader = HomeHeader.Greeting,
-    val cardScale: Float = 1f,
-    val miniProgress: Boolean = true,
-    val playSize: PlaySize = PlaySize.Medium,
-    val coverPosition: CoverPosition = CoverPosition.Center,
-    val playerGap: Int = 22,
-    val titleCentred: Boolean = false,
-    val playerBelow: PlayerBelow = PlayerBelow.Icons,
-    val sidebarWidth: Int = 232,
-    val sidebarLabels: Boolean = true,
-    val barHeight: Int = 92,
-) {
-    fun onArt(): DuetStyle = this
+object DuetColors {
+    val Accent = Color(0xFFECECEF)
+    val OnAccent = Color(0xFF111111)
+    val Ground = Color(0xFF111114)
+    val Surface = Color(0xFF18181D)
+    val SurfaceRaised = Color(0xFF222228)
+    val Line = Color(0x17FFFFFF)
+    val Text = Color(0xFFF2F2F4)
+    val TextDim = Color(0xFFA4A4AE)
+    val MiniPlayerTint = Color(0xEB222228)
+    val TextDimOnTint = Color(0xFFB0B0BA)
+    val SourceSpotify = Color(0xFF1ED760)
+    val SourceYouTubeMusic = Color(0xFFFF2D3F)
 }
-
-/** The single built-in Default look from the new HTML; no custom styles exist. */
-val DefaultStyle = DuetStyle()
-
-/** One soft song-colour gradient, kept for the old branches that still reference it. */
-fun songGradient(style: DuetStyle, tint: Color): androidx.compose.ui.graphics.Brush =
-    androidx.compose.ui.graphics.Brush.verticalGradient(
-        0f to androidx.compose.ui.graphics.lerp(Color.Black, tint, 0.45f),
-        1f to androidx.compose.ui.graphics.lerp(Color.Black, tint, 0.14f),
-    )
-
-/** Flat ground: just the Default background colour under every screen. */
-@Composable
-fun Modifier.duetGround(): Modifier = background(LocalStyle.current.ground)
-
-/** The colour at the bottom of the screen (behind the mini player and tabs). */
-@Composable
-fun groundBottom(): Color = LocalStyle.current.ground
 
 /** Rounded corners in the HTML's 19px system. */
-@Composable
-@ReadOnlyComposable
-fun duetShape(radius: Int): RoundedCornerShape = RoundedCornerShape((radius * LocalStyle.current.roundness).dp)
+fun duetShape(radius: Int): RoundedCornerShape = RoundedCornerShape(radius.dp)
 
-/** Colors from the Default design tokens. */
-object DuetColors {
-    val Accent: Color @Composable @ReadOnlyComposable get() = LocalStyle.current.let { Color(it.accent) }
-    val OnAccent: Color @Composable @ReadOnlyComposable get() = LocalStyle.current.onAccent
-    val Ground: Color @Composable @ReadOnlyComposable get() = LocalStyle.current.ground
-    val Surface: Color @Composable @ReadOnlyComposable get() = LocalStyle.current.surface
-    val SurfaceRaised: Color @Composable @ReadOnlyComposable get() = LocalStyle.current.surfaceRaised
-    val Line: Color @Composable @ReadOnlyComposable get() = LocalStyle.current.line
-    val Text: Color @Composable @ReadOnlyComposable get() = LocalStyle.current.text
-    val TextDim: Color @Composable @ReadOnlyComposable get() = LocalStyle.current.textDim
-    val MiniPlayerTint: Color @Composable @ReadOnlyComposable get() = LocalStyle.current.miniPlayerTint
-    val TextDimOnTint: Color @Composable @ReadOnlyComposable get() = LocalStyle.current.textDimOnTint
-    val SourceSpotify = Color(0xFF3ECF7A)
-    val SourceYouTubeMusic = Color(0xFFFF6B6B)
-}
+/** Flat ground: the Default background colour under every screen. */
+fun Modifier.duetGround(): Modifier = background(DuetColors.Ground)
+
+/** The colour at the bottom of the screen (behind the mini player and tabs). */
+fun groundBottom(): Color = DuetColors.Ground
 
 /** Sizes used across screens, in dp. */
 object DuetDimens {
     const val ScreenPaddingX = 20
     const val MinTouchTarget = 44
-    const val MiniPlayerHeight = 58
+    const val MiniPlayerHeight = 54
     const val TabBarHeight = 56
     const val BottomSpace = 176
     const val RowArt = 48
@@ -159,7 +69,7 @@ object DuetDimens {
     const val RadiusTile = 14
     const val RadiusCard = 19
     const val RadiusChip = 12
-    const val RadiusMiniPlayer = 16
+    const val RadiusMiniPlayer = 15
 }
 
 /** Satoshi: the prototype's one family, regular, medium and bold files. */
@@ -203,7 +113,7 @@ object DuetType {
 }
 
 @Composable
-fun DuetTheme(accent: Color = Color(0xFFECECEF), style: DuetStyle = DefaultStyle, content: @Composable () -> Unit) {
+fun DuetTheme(accent: Color = DuetColors.Accent, content: @Composable () -> Unit) {
     val family = satoshi()
     val density = androidx.compose.ui.platform.LocalDensity.current
     val base = Typography()
@@ -226,11 +136,11 @@ fun DuetTheme(accent: Color = Color(0xFFECECEF), style: DuetStyle = DefaultStyle
     )
     MaterialTheme(
         colorScheme = darkColorScheme(
-            primary = accent, onPrimary = style.onAccent,
-            background = style.ground, onBackground = style.text,
-            surface = style.ground, onSurface = style.text,
-            surfaceVariant = style.surface, onSurfaceVariant = style.textDim,
-            outline = style.line,
+            primary = accent, onPrimary = DuetColors.OnAccent,
+            background = DuetColors.Ground, onBackground = DuetColors.Text,
+            surface = DuetColors.Ground, onSurface = DuetColors.Text,
+            surfaceVariant = DuetColors.Surface, onSurfaceVariant = DuetColors.TextDim,
+            outline = DuetColors.Line,
         ),
         typography = typography,
         shapes = Shapes(
@@ -240,11 +150,10 @@ fun DuetTheme(accent: Color = Color(0xFFECECEF), style: DuetStyle = DefaultStyle
     ) {
         SystemBarIcons(darkIcons = false)
         CompositionLocalProvider(
-            LocalAccent provides accent,
-            LocalStyle provides style,
-            androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, density.fontScale * style.textScale),
-            LocalContentColor provides style.text,
+            androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, density.fontScale * 1.05f),
+            LocalContentColor provides DuetColors.Text,
             LocalTextStyle provides typography.bodyMedium,
+            LocalReduceMotion provides rememberReduceMotion(),
             content = content,
         )
     }
@@ -253,9 +162,8 @@ fun DuetTheme(accent: Color = Color(0xFFECECEF), style: DuetStyle = DefaultStyle
 /** Pages drawn over artwork stay on the dark Default tokens. */
 @Composable
 fun OnArtTheme(content: @Composable () -> Unit) {
-    val style = LocalStyle.current.onArt()
     SystemBarIcons(darkIcons = false)
-    CompositionLocalProvider(LocalStyle provides style, LocalContentColor provides style.text, content = content)
+    CompositionLocalProvider(LocalContentColor provides DuetColors.Text, content = content)
 }
 
 /** Dark status/navigation bar icons on light styles, light icons on dark ones (no-op off Android). */

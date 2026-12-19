@@ -208,6 +208,7 @@ class ScreenshotTest {
             downloads.saved.value = spSeven.take(2)
             cache.cachedKeys.value = songs.take(3).map { it.key }.toSet()
             val coll = app.duet.music.domain.Collection(ytId, "album-1", app.duet.music.domain.SearchKind.Albums, "Night Market", "Koi & Co.", null)
+            val artistColl = app.duet.music.domain.Collection(ytId, "artist-1", app.duet.music.domain.SearchKind.Artists, "Marlowe Finch", "Artist", null)
             render("cinematic-home") { App(graph, intro = false, initialTab = Tab.Home) }
             render("cinematic-search") { App(graph, intro = false, initialTab = Tab.Search) }
             render("cinematic-library") { App(graph, intro = false, initialTab = Tab.Library) }
@@ -221,13 +222,13 @@ class ScreenshotTest {
             render("cinematic-downloads") { App(graph, intro = false, initialPages = listOf(Page.LocalPage(false))) }
             render("cinematic-cache") { App(graph, intro = false, initialPages = listOf(Page.LocalPage(true))) }
             render("cinematic-collection") { App(graph, intro = false, initialPages = listOf(Page.CollectionPage(coll))) }
+            render("cinematic-artist") { App(graph, intro = false, initialPages = listOf(Page.CollectionPage(artistColl))) }
             render("cinematic-car") { App(graph, intro = false, initialPages = listOf(Page.Car)) }
             render("cinematic-sound") { App(graph, intro = false, initialPages = listOf(Page.Sound)) }
             render("cinematic-settings") { App(graph, intro = false, initialPages = listOf(Page.Settings)) }
-            app.duet.music.ui.settings.SettingsGroup.entries.forEach { g ->
-                render("cinematic-settings-${g.name.lowercase()}") { App(graph, intro = false, initialPages = listOf(Page.Settings, Page.SettingsGroup(g))) }
-            }
             render("cinematic-source") { App(graph, intro = false, initialPages = listOf(Page.Settings, Page.Source(ytId))) }
+            render("cinematic-source-spotify") { App(graph, intro = false, initialPages = listOf(Page.Settings, Page.Source(spId))) }
+            render("cinematic-migration") { App(graph, intro = false, initialPages = listOf(Page.Migration)) }
             render("cinematic-error-codes") { App(graph, intro = false, initialPages = listOf(Page.ErrorCodes)) }
             render("cinematic-error-alert") {
                 app.duet.music.ui.theme.DuetTheme {
@@ -243,11 +244,17 @@ class ScreenshotTest {
             render("cinematic-like-sheet") {
                 app.duet.music.ui.theme.DuetTheme { app.duet.music.ui.components.LikeSheet(songs.first(), "YouTube Music", true, {}, {}) }
             }
-            // New users see the interactive tutorial; a bumped version shows it once more.
+            // New users see the 9-step interactive tutorial; a bumped version shows it once more.
             graph.settings.replayTutorial()
             render("cinematic-tutorial") { App(graph, intro = false, initialPages = emptyList()) }
+            render("cinematic-tutorial-filter") { App(graph, intro = false, initialTutorialStep = 1) }
+            render("cinematic-tutorial-mixes") { App(graph, intro = false, initialTutorialStep = 2) }
             render("cinematic-tutorial-playlist") { App(graph, intro = false, initialTutorialStep = 3) }
+            render("cinematic-tutorial-player") { App(graph, intro = false, initialTutorialStep = 4) }
             render("cinematic-tutorial-like") { App(graph, intro = false, initialTutorialStep = 5) }
+            render("cinematic-tutorial-settings") { App(graph, intro = false, initialTutorialStep = 6) }
+            render("cinematic-tutorial-errors") { App(graph, intro = false, initialTutorialStep = 7) }
+            render("cinematic-tutorial-migration") { App(graph, intro = false, initialTutorialStep = 8) }
             graph.settings.finishTutorial()
 
             // The desktop layout: sidebar and player bar around the same screens, in a 1180x760 window.

@@ -52,7 +52,6 @@ import app.duet.music.ui.player.formatTime
 import app.duet.music.ui.theme.DuetColors
 import app.duet.music.ui.theme.DuetIcons
 import app.duet.music.ui.theme.DuetType
-import app.duet.music.ui.theme.LocalStyle
 import app.duet.music.ui.theme.duetShape
 
 /** True when the app is drawn for a computer (set by [app.duet.music.ui.App]); the style editor and preview read it. */
@@ -61,11 +60,11 @@ val LocalDesktop = androidx.compose.runtime.staticCompositionLocalOf { false }
 /** On a Mac the title bar is transparent and the traffic-light buttons sit over the app: this much space (in the UI's own dp) stays free at the top. */
 val LocalTitleBarInset = androidx.compose.runtime.staticCompositionLocalOf { 0.dp }
 
-/** How wide the desktop layout's sidebar is (icons only: narrow), and how tall its player bar: the style's choice. */
+/** How wide the desktop layout's sidebar is, and how tall its player bar (the HTML desktop defaults). */
 @Composable
-fun desktopSidebarWidth(): Dp = LocalStyle.current.let { if (it.sidebarLabels) it.sidebarWidth.dp else 76.dp }
+fun desktopSidebarWidth(): Dp = 232.dp
 @Composable
-fun desktopBarHeight(): Dp = LocalStyle.current.barHeight.dp
+fun desktopBarHeight(): Dp = 92.dp
 
 /** Desktop's left sidebar: the four sections, then Accounts and Settings. */
 @Composable
@@ -74,13 +73,11 @@ fun DesktopSidebar(tab: Tab, onTab: (Tab) -> Unit, onAccounts: () -> Unit, onSet
         modifier.width(desktopSidebarWidth()).fillMaxHeight().background(DuetColors.Surface.copy(alpha = 0.55f)).padding(start = 12.dp, end = 12.dp, top = 20.dp + LocalTitleBarInset.current, bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        val labels = LocalStyle.current.sidebarLabels
-        if (labels) Text(DuetType.titled("Duet"), style = DuetType.Display(26), modifier = Modifier.padding(start = 12.dp, bottom = 20.dp))
-        else Spacer(Modifier.height(44.dp))
-        Tab.entries.forEach { SidebarRow(it.label, it.icon, selected = it == tab, labels = labels) { onTab(it) } }
+        Text(DuetType.titled("Duet"), style = DuetType.Display(26), modifier = Modifier.padding(start = 12.dp, bottom = 20.dp))
+        Tab.entries.forEach { SidebarRow(it.label, it.icon, selected = it == tab, labels = true) { onTab(it) } }
         Spacer(Modifier.weight(1f))
-        SidebarRow("Accounts", DuetIcons.Person, selected = false, labels = labels, onClick = onAccounts)
-        SidebarRow("Settings", DuetIcons.Settings, selected = false, labels = labels, onClick = onSettings)
+        SidebarRow("Accounts", DuetIcons.Person, selected = false, labels = true, onClick = onAccounts)
+        SidebarRow("Settings", DuetIcons.Settings, selected = false, labels = true, onClick = onSettings)
     }
 }
 
@@ -124,7 +121,7 @@ internal fun DesktopPlayerBar(
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (track != null) {
-                Artwork(track.artworkUrl, diagonal(0xFF2A2622, 0xFF141210), size = (LocalStyle.current.barHeight - 28).coerceIn(44, 80), radius = 8)
+                Artwork(track.artworkUrl, diagonal(0xFF2A2622, 0xFF141210), size = (92 - 28).coerceIn(44, 80), radius = 8)
                 Column(Modifier.weight(1f)) {
                     Text(track.title, style = DuetType.RowTitle.copy(fontSize = 15.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(track.artist, style = DuetType.RowSub, color = DuetColors.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -138,18 +135,10 @@ internal fun DesktopPlayerBar(
         Column(Modifier.weight(1.6f).padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BarButton(DuetIcons.Shuffle, "Shuffle", if (state.shuffle) DuetColors.Accent else DuetColors.TextDim, controls.toggleShuffle)
-                if (LocalStyle.current.miniPrevious) BarButton(DuetIcons.Previous, "Previous", DuetColors.Text, controls.previous, enabled = track != null)
-                // The style's play button: filled in the highlight, outlined, glass, or just the icon.
-                val ps = LocalStyle.current.play
-                val look = when (ps) {
-                    app.duet.music.ui.theme.PlayStyle.Filled -> Modifier.background(DuetColors.Accent)
-                    app.duet.music.ui.theme.PlayStyle.Outline -> Modifier.border(2.dp, DuetColors.Text, duetShape(50))
-                    app.duet.music.ui.theme.PlayStyle.Glass -> Modifier.background(DuetColors.Text.copy(alpha = 0.16f))
-                    app.duet.music.ui.theme.PlayStyle.Icon -> Modifier
-                }
-                IconButton(onClick = controls.togglePlayPause, enabled = track != null, modifier = Modifier.size(46.dp).clip(duetShape(50)).then(look)) {
+                // The played look: a filled circle in the highlight colour.
+                IconButton(onClick = controls.togglePlayPause, enabled = track != null, modifier = Modifier.size(46.dp).clip(duetShape(50)).background(DuetColors.Accent)) {
                     Icon(if (playing) DuetIcons.Pause else DuetIcons.Play, contentDescription = if (playing) "Pause" else "Play",
-                        tint = if (ps == app.duet.music.ui.theme.PlayStyle.Filled) DuetColors.OnAccent else DuetColors.Text, modifier = Modifier.size(26.dp))
+                        tint = DuetColors.OnAccent, modifier = Modifier.size(26.dp))
                 }
                 BarButton(DuetIcons.Next, "Next", DuetColors.Text, controls.next, enabled = state.hasNext)
                 BarButton(

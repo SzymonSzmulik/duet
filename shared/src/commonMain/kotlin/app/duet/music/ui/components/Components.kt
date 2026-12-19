@@ -173,16 +173,15 @@ data class MiniPlayerUi(
 )
 
 @Composable
-fun MiniPlayer(ui: MiniPlayerUi, onTogglePlay: () -> Unit, onOpen: () -> Unit, modifier: Modifier = Modifier, onPrevious: (() -> Unit)? = null, onNext: (() -> Unit)? = null, liked: Boolean? = null, onToggleLike: () -> Unit = {}) {
-    // A card in the song's colour: artwork, title, previous / play / next as plain icons; a line of progress along the bottom edge.
-    // Its size comes from the style: a flat slim bar, a card, or a large card.
-    val size = app.duet.music.ui.theme.LocalStyle.current.miniSize
-    val (height, art) = when (size) { app.duet.music.ui.theme.MiniSize.Slim -> 56 to 40; app.duet.music.ui.theme.MiniSize.Card -> 54 to 40; app.duet.music.ui.theme.MiniSize.Large -> 84 to 64 }
+fun MiniPlayer(ui: MiniPlayerUi, onTogglePlay: () -> Unit, onOpen: () -> Unit, modifier: Modifier = Modifier, liked: Boolean? = null, onToggleLike: () -> Unit = {}) {
+    // A card in the song's tint: artwork, title, like and play; a line of progress along the bottom edge.
+    val height = 54
+    val art = 40
     val spin by rememberInfiniteTransition(label = "miniSpin").animateFloat(
         0f, 360f, infiniteRepeatable(tween(16_000, easing = LinearEasing)), label = "miniSpinAngle",
     )
     // calc(var(--radius) * .85) in the design: a card with corners just softer than the page's own.
-    val shape = if (size == app.duet.music.ui.theme.MiniSize.Slim) duetShape(0) else duetShape(15)
+    val shape = duetShape(15)
     Box(
         modifier
             .fillMaxWidth()
@@ -230,26 +229,15 @@ fun MiniPlayer(ui: MiniPlayerUi, onTogglePlay: () -> Unit, onOpen: () -> Unit, m
                 ui.isPlaying -> "Pause"
                 else -> "Play"
             }
-            val style = app.duet.music.ui.theme.LocalStyle.current
-            if (style.miniLike && liked != null) IconButton(onClick = onToggleLike, modifier = Modifier.size(40.dp)) {
-                Icon(if (liked) DuetIcons.HeartFilled else DuetIcons.Heart, contentDescription = if (liked) "Unlike" else "Like", tint = DuetColors.Text, modifier = Modifier.size(22.dp))
-            }
-            if (onPrevious != null && style.miniPrevious) {
-                IconButton(onClick = onPrevious, modifier = Modifier.size(40.dp)) {
-                    Icon(DuetIcons.Previous, contentDescription = "Previous", tint = DuetColors.Text, modifier = Modifier.size(22.dp))
-                }
+            if (liked != null) IconButton(onClick = onToggleLike, modifier = Modifier.size(40.dp)) {
+                Icon(if (liked) DuetIcons.HeartFilled else DuetIcons.Heart, contentDescription = if (liked) "Unlike" else "Like", tint = if (liked) DuetColors.Accent else DuetColors.Text, modifier = Modifier.size(22.dp))
             }
             RingButton(size = 40, onClick = onTogglePlay, label = label, enabled = !ui.isLoading) {
                 Icon(if (ui.isPlaying) DuetIcons.Pause else DuetIcons.Play, contentDescription = null,
                     tint = if (ui.isLoading) DuetColors.TextDimOnTint else DuetColors.Text, modifier = Modifier.size(24.dp))
             }
-            if (onNext != null && !style.miniLike) {
-                IconButton(onClick = onNext, modifier = Modifier.size(40.dp)) {
-                    Icon(DuetIcons.Next, contentDescription = "Next", tint = DuetColors.Text, modifier = Modifier.size(22.dp))
-                }
-            }
         }
-        if (app.duet.music.ui.theme.LocalStyle.current.miniProgress) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(2.dp).background(DuetColors.Text.copy(alpha = 0.2f))) {
+        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(2.dp).background(DuetColors.Text.copy(alpha = 0.2f))) {
             Box(Modifier.fillMaxWidth(ui.progress ?: 0f).height(2.dp).background(DuetColors.Accent))
         }
     }
@@ -285,16 +273,9 @@ fun Modifier.pressScale(): Modifier = composed {
         }
 }
 
-/** The mini player's colour: the song's artwork colour, mixed into the ground so the style's text stays readable. */
+/** The mini player's colour: the fixed raised surface tint. */
 @Composable
-internal fun miniTint(art: String?): Color {
-    val c = app.duet.music.ui.player.rememberArtColor(art, fallback = DuetColors.MiniPlayerTint)
-    when (app.duet.music.ui.theme.LocalStyle.current.miniColor) {
-        app.duet.music.ui.theme.MiniColor.Glass, app.duet.music.ui.theme.MiniColor.Plain -> return DuetColors.MiniPlayerTint
-        app.duet.music.ui.theme.MiniColor.Song -> {}
-    }
-    return androidx.compose.ui.graphics.lerp(DuetColors.Ground, c, if (app.duet.music.ui.theme.LocalStyle.current.isLight) 0.3f else 0.55f)
-}
+internal fun miniTint(art: String?): Color = DuetColors.MiniPlayerTint
 
 /** Two arrows swapping sides: move a playlist from one service to another. */
 val MigrateGlyph: ImageVector = ImageVector.Builder(
@@ -339,12 +320,9 @@ enum class Tab(val label: String, val icon: ImageVector, val iconFilled: ImageVe
 
 @Composable
 fun TabBar(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier) {
-    val style = app.duet.music.ui.theme.LocalStyle.current
-    // Floating: a rounded see-through bar inset from the edges (Look Studio "Floating bar").
     // The design's floating bar: a full-radius pill 12 dp in from each edge, raised off the ground, 58 dp tall.
-    val bar = if (style.floatingTabs) Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp).fillMaxWidth().height(58.dp)
+    val bar = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp).fillMaxWidth().height(58.dp)
         .clip(duetShape(999)).background(DuetColors.SurfaceRaised.copy(alpha = 0.9f)).padding(horizontal = 6.dp)
-        else Modifier.fillMaxWidth().height(DuetDimens.TabBarHeight.dp).padding(horizontal = 12.dp, vertical = 6.dp)
     Row(
         modifier.then(bar),
         horizontalArrangement = Arrangement.SpaceAround,
@@ -356,17 +334,18 @@ fun TabBar(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier
             val tint by androidx.compose.animation.animateColorAsState(if (!active) DuetColors.TextDim else DuetColors.Accent, label = "tab")
             val tabScale by androidx.compose.animation.core.animateFloatAsState(if (active) 1.12f else 1f, androidx.compose.animation.core.spring(dampingRatio = 0.55f, stiffness = 520f), label = "tabScale")
             val icon = if (active) tab.iconFilled else tab.icon
+            val bounce = Modifier.graphicsLayer { scaleX = tabScale; scaleY = tabScale }
             Box(
                 Modifier.weight(1f).fillMaxHeight().heightIn(min = DuetDimens.MinTouchTarget.dp).clip(duetShape(12))
                     .selectable(selected = active, role = Role.Tab, onClick = { onSelect(tab) })
                     .semantics { contentDescription = tab.label; this.selected = active },
                 contentAlignment = Alignment.Center,
             ) {
-                if (style.tabLabels) Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = bounce) {
                     Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
                     Text(tab.label, fontSize = 10.sp, color = tint, maxLines = 1,
                         fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal)
-                } else Icon(icon, null, tint = tint, modifier = Modifier.size(25.dp))
+                }
             }
         }
     }
@@ -393,7 +372,7 @@ fun Chip(text: String, selected: Boolean, onLongClickLabel: String? = null, onLo
         verticalArrangement = Arrangement.Center,
     ) {
         Text(text, style = DuetType.Chip.copy(fontSize = 15.sp), fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, color = color, maxLines = 1)
-        val mark = if (app.duet.music.ui.theme.LocalStyle.current.accentEverywhere) DuetColors.Accent else DuetColors.Text
+        val mark = DuetColors.Accent
         Box(Modifier.padding(top = 4.dp).height(2.dp).fillMaxWidth().background(if (selected) mark else Color.Transparent))
     }
 }

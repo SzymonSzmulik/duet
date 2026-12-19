@@ -74,6 +74,8 @@ import app.duet.music.ui.theme.duetShape
 import app.duet.music.ui.theme.DuetDimens
 import app.duet.music.ui.theme.DuetIcons
 import app.duet.music.ui.theme.DuetType
+import kotlin.math.roundToInt
+
 
 private val Soft = Color.White.copy(alpha = 0.82f)
 
@@ -132,29 +134,11 @@ internal fun StudioPlayer(
 ) {
     val placeholder = remember(track.key) { placeholderArt(track.key) }
     val art = rememberArtColor(track.artworkUrl, fallback = artFallback ?: Color(0xFF3A3D5A))
-    val style = app.duet.music.ui.theme.LocalStyle.current
     val desktop = app.duet.music.ui.desktop.LocalDesktop.current
-    // The full-cover look has no separate cover; on a computer, where the cover is always shown beside the controls, it takes the blurred look.
-    val bg = style.playerBackground.let { if (desktop && it == app.duet.music.ui.theme.PlayerBackground.Cover) app.duet.music.ui.theme.PlayerBackground.Blur else it }
-    // On a computer the player draws no ground of its own: the window's song-coloured ground shows through, so the sidebar and the player are one piece.
-    Box(if (desktop) Modifier.fillMaxSize() else if (bg != app.duet.music.ui.theme.PlayerBackground.Ground) Modifier.fillMaxSize().background(app.duet.music.ui.theme.songGradient(style.copy(songWash = 1f), art))
-        else Modifier.fillMaxSize().duetGround()) {
-        // Blur needs Android 12+; older phones get the colour gradient underneath.
-        // Full cover: the artwork fills the top and fades into black under the controls.
-        if (bg == app.duet.music.ui.theme.PlayerBackground.Cover) {
-            if (track.artworkUrl != null) coil3.compose.AsyncImage(
-                model = largeArtwork(track.artworkUrl), contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                modifier = Modifier.fillMaxWidth().fillMaxHeight(0.7f),
-            ) else Box(Modifier.fillMaxWidth().fillMaxHeight(0.7f).background(placeholder).placeholderShapes(track.key))
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.35f), 0.25f to Color.Transparent, 0.42f to Color.Black.copy(alpha = 0.15f), 0.66f to Color.Black.copy(alpha = 0.85f), 1f to Color.Black)))
-        }
-        if (bg == app.duet.music.ui.theme.PlayerBackground.Blur) androidx.compose.animation.Crossfade(track.artworkUrl, animationSpec = androidx.compose.animation.core.tween(600), label = "blur") { url ->
-            if (url != null) coil3.compose.AsyncImage(
-                model = url, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.4f; scaleY = 1.4f; alpha = 0.7f }.blur(60.dp),
-            )
-        }
-        if (bg == app.duet.music.ui.theme.PlayerBackground.Blur) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
+    // On a computer the player draws no ground of its own: the window's ground shows through, so the
+    // sidebar and the player are one piece. On the phone: the flat Default ground with a slow song glow.
+    Box(if (desktop) Modifier.fillMaxSize() else Modifier.fillMaxSize().duetGround(), contentAlignment = Alignment.Center) {
+        if (!desktop) AmbientGlow(art)
         val header: @Composable () -> Unit = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 GhostButton(onClose) {
@@ -179,14 +163,9 @@ internal fun StudioPlayer(
             }
         }
         val cover: @Composable (Modifier) -> Unit = { slot ->
-            // The cover takes the space that's left and stays square: the full width when there's room.
-            if (!desktop && bg == app.duet.music.ui.theme.PlayerBackground.Cover) Spacer(slot)
-            else androidx.compose.foundation.layout.BoxWithConstraints(slot, contentAlignment = if (desktop) Alignment.Center else when (style.coverPosition) {
-                app.duet.music.ui.theme.CoverPosition.Top -> Alignment.TopCenter
-                app.duet.music.ui.theme.CoverPosition.Center -> Alignment.Center
-                app.duet.music.ui.theme.CoverPosition.Bottom -> Alignment.BottomCenter
-            }) {
-                val side = if (desktop) minOf(maxWidth, maxHeight) * style.coverSize.coerceIn(0.5f, 1f) else minOf(304.dp * style.coverSize.coerceIn(0.5f, 1f), maxWidth, maxHeight)
+            // The cover takes the space that's left and stays square: 304 * 0.91 = ~277 dp, capped by the screen.
+            androidx.compose.foundation.layout.BoxWithConstraints(slot, contentAlignment = Alignment.Center) {
+                val side = if (desktop) minOf(maxWidth, maxHeight) * 0.91f else minOf(304.dp * 0.91f, maxWidth, maxHeight)
                 val shape = RoundedCornerShape(20.dp)
                 val playingNow = state.status == PlaybackStatus.Playing
                 val breathAnim = androidx.compose.animation.core.rememberInfiniteTransition(label = "cover").animateFloat(
@@ -198,8 +177,18 @@ internal fun StudioPlayer(
                     label = "coverBreath",
                 )
                 val breath = breathAnim.value
+                // Shared-element-ish: the cover springs up from slightly smaller when a song starts.
+                var settled by remember(track.key) { mutableStateOf(false) }
+                val enterScale by androidx.compose.animation.core.animateFloatAsState(
+                    if (settled) 1f else 0.86f,
+                    androidx.compose.animation.core.spring(dampingRatio = 0.68f, stiffness = 320f), label = "coverEnter",
+                )
+                androidx.compose.runtime.LaunchedEffect(track.key) { settled = true }
                 Box(
-                    Modifier.size(side).graphicsLayer { val k = if (playingNow) breath else 1f; scaleX = k; scaleY = k }.shadow(style.coverShadow.dp.dp, shape, ambientColor = Color.Black, spotColor = Color.Black).clip(shape).background(art),
+                    Modifier.size(side).graphicsLayer {
+                        val k = (if (playingNow) breath else 1f) * enterScale
+                        scaleX = k; scaleY = k
+                    }.shadow(28.dp, shape, ambientColor = Color.Black, spotColor = Color.Black).clip(shape).background(art),
                     contentAlignment = Alignment.Center,
                 ) {
                     androidx.compose.animation.Crossfade(track.artworkUrl, animationSpec = androidx.compose.animation.core.tween(450), label = "cover") { url ->
@@ -215,11 +204,10 @@ internal fun StudioPlayer(
             }
         }
         val rest: @Composable androidx.compose.foundation.layout.ColumnScope.(Dp, Dp, Dp, @Composable (Dp) -> Unit) -> Unit = { gapTitle, gapSeek, gapControls, gap ->
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = if (style.titleCentred) Alignment.CenterHorizontally else Alignment.Start) {
-                val align = if (style.titleCentred) androidx.compose.ui.text.style.TextAlign.Center else androidx.compose.ui.text.style.TextAlign.Start
-                Text(DuetType.titled(track.title), style = DuetType.Display(23), color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = align)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = if (style.titleCentred) Arrangement.Center else Arrangement.Start, verticalAlignment = Alignment.CenterVertically) {
-                    Text(track.artist, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = align,
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
+                Text(track.title, style = DuetType.Display(23), color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start, verticalAlignment = Alignment.CenterVertically) {
+                    Text(track.artist, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false).padding(top = 3.dp).then(if (onOpenArtist == null) Modifier else Modifier.clickable(role = Role.Button, onClickLabel = "Open artist", onClick = onOpenArtist)))
                     if (showSourceLine) SourceDot(track, size = 8, modifier = Modifier.padding(start = 6.dp, top = 3.dp))
                 }
@@ -245,63 +233,74 @@ internal fun StudioPlayer(
                 )
             }
             gap(gapControls)
-            when (style.playerBelow) {
-                // Chip pills: Like, Up next, Lyrics (plus Save when available, and Sleep only while a timer runs).
-                app.duet.music.ui.theme.PlayerBelow.Icons -> Row(
-                    Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    liked?.let {
-                        ChipPill(
-                            if (it) DuetIcons.HeartFilled else DuetIcons.Heart, "Like", onToggleLike, on = it,
-                            iconDescription = if (it) "Unlike ${track.title}" else "Like ${track.title}",
-                        )
-                    }
-                    ChipPill(DuetIcons.Queue, "Up next", onOpenQueue)
-                    if (showLyricsButton && !live) ChipPill(DuetIcons.Lyrics, "Lyrics", onOpenLyrics)
-                    save?.let { ChipPill(it.icon, it.label, it.onClick) }
-                    if (onSleep != null && sleepMinutes > 0) SleepButton(sleepMinutes, onSleep)
+            // Chip pills: Like, Up next, Lyrics (plus Save when available, and Sleep only while a timer runs).
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                liked?.let {
+                    ChipPill(
+                        if (it) DuetIcons.HeartFilled else DuetIcons.Heart, "Like", onToggleLike, on = it,
+                        iconDescription = if (it) "Unlike ${track.title}" else "Like ${track.title}",
+                    )
                 }
-                app.duet.music.ui.theme.PlayerBelow.Lyrics -> if (showLyricsButton && !live) BelowLine("Lyrics", onOpenLyrics) else BelowLine("Queue", onOpenQueue)
-                app.duet.music.ui.theme.PlayerBelow.Next -> BelowLine(
-                    state.queue.getOrNull(state.index + 1)?.track?.let { "Up next: ${it.title}" } ?: "Queue", onOpenQueue,
-                )
-                app.duet.music.ui.theme.PlayerBelow.Nothing -> Unit
+                ChipPill(DuetIcons.Queue, "Up next", onOpenQueue)
+                if (showLyricsButton && !live) ChipPill(DuetIcons.Lyrics, "Lyrics", onOpenLyrics)
+                save?.let { ChipPill(it.icon, it.label, it.onClick) }
+                if (onSleep != null && sleepMinutes > 0) SleepButton(sleepMinutes, onSleep)
             }
         }
         if (desktop) {
             // Computer: the cover big on the left, the song and its controls in a column on the right; nothing phone-shaped.
             // The close / more row spans the whole top; the cover and the controls fill the rest, side by side.
-            Column(Modifier.fillMaxSize().padding(horizontal = (style.playerMargin + 8).dp, vertical = 16.dp)) {
+            Column(Modifier.fillMaxSize().padding(horizontal = 32.dp, vertical = 16.dp)) {
                 header()
                 // On an ultrawide screen the cover and controls stay together in the middle instead of drifting to opposite ends.
                 Row(Modifier.weight(1f).widthIn(max = 1500.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(48.dp), verticalAlignment = Alignment.CenterVertically) {
                     cover(Modifier.weight(1.3f).fillMaxHeight())
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy((style.playerGap + 12).dp, Alignment.CenterVertically)) {
-                        val g = style.playerGap.dp
-                        rest(g, g, g) {}
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(34.dp, Alignment.CenterVertically)) {
+                        rest(22.dp, 22.dp, 22.dp) {}
                     }
                 }
             }
         } else {
-            val paper = style.id == "paper"
-            val coverGap = if (paper) 16.dp else style.playerGap.dp
-            val titleGap = if (paper) 16.dp else style.playerGap.dp
-            val seekGap = if (paper) 12.dp else style.playerGap.dp
-            val controlsGap = if (paper) 6.dp else style.playerGap.dp
+            val gap = 22.dp
             Column(
                 Modifier.align(Alignment.TopCenter).fillMaxHeight().fillMaxWidth()
-                    .statusBarsPadding().navigationBarsPadding().padding(horizontal = style.playerMargin.dp).padding(bottom = 12.dp),
+                    .statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 12.dp),
                 verticalArrangement = Arrangement.Top,
             ) {
                 header()
-                Spacer(Modifier.height(style.playerGap.dp))
+                Spacer(Modifier.height(gap))
                 cover(Modifier.weight(1f).fillMaxWidth())
-                Spacer(Modifier.height(coverGap))
-                rest(titleGap, seekGap, controlsGap) { h -> Spacer(Modifier.height(h)) }
+                Spacer(Modifier.height(gap))
+                rest(gap, gap, gap) { h -> Spacer(Modifier.height(h)) }
             }
         }
+    }
+}
+
+/** A slow, soft wash in the song's artwork colour behind the phone player (cinematic ambient; ~7% alpha). */
+@Composable
+private fun AmbientGlow(art: Color) {
+    val drift by androidx.compose.animation.core.rememberInfiniteTransition(label = "ambient").animateFloat(
+        0f, 1f,
+        androidx.compose.animation.core.infiniteRepeatable(
+            androidx.compose.animation.core.tween(12_000, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+            androidx.compose.animation.core.RepeatMode.Reverse,
+        ),
+        label = "ambientDrift",
+    )
+    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+        val w = size.width; val h = size.height
+        drawRect(
+            androidx.compose.ui.graphics.Brush.radialGradient(
+                listOf(art.copy(alpha = 0.13f), Color.Transparent),
+                center = androidx.compose.ui.geometry.Offset(w * (0.25f + 0.35f * drift), h * (0.22f + 0.12f * drift)),
+                radius = w * 0.95f,
+            ),
+        )
     }
 }
 
@@ -341,41 +340,46 @@ private fun ChipPill(
     }
 }
 
-/** Play / pause: a large outlined button with fully rounded ends (Look Studio "Outline square" at 18px corners). */
+/** Play / pause: the design's round 64 dp button in the highlight colour, with a springy press and an icon morph. */
 @Composable
 private fun PlayButton(state: PlayerState, onClick: () -> Unit) {
     val playing = state.status == PlaybackStatus.Playing
     val loading = state.status == PlaybackStatus.Loading
-    val style = app.duet.music.ui.theme.LocalStyle.current
-    // Rounder styles get fully rounded ends, the rest the style's corners (Look Studio's rule).
-    val kind = style.play
-    // The design's play button is a circle; only the plain-icon style keeps the style's own corners.
-    val round = kind != app.duet.music.ui.theme.PlayStyle.Icon
-    val shape = if (round || style.roundness >= 1.1f) RoundedCornerShape(50) else duetShape(12)
-    val ink = when (kind) {
-        app.duet.music.ui.theme.PlayStyle.Filled -> DuetColors.OnAccent
-        app.duet.music.ui.theme.PlayStyle.Icon -> if (style.accentEverywhere) DuetColors.Accent else Color.White
-        else -> Color.White
+    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    var pressed by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(source) {
+        source.interactions.collect { i ->
+            when (i) {
+                is androidx.compose.foundation.interaction.PressInteraction.Press -> pressed = true
+                is androidx.compose.foundation.interaction.PressInteraction.Release,
+                is androidx.compose.foundation.interaction.PressInteraction.Cancel -> pressed = false
+            }
+        }
     }
-    val look = when (kind) {
-        app.duet.music.ui.theme.PlayStyle.Filled -> Modifier.background(DuetColors.Accent)
-        app.duet.music.ui.theme.PlayStyle.Outline -> Modifier.border(2.dp, if (style.accentEverywhere) DuetColors.Accent else Color.White, shape)
-        app.duet.music.ui.theme.PlayStyle.Glass -> Modifier.background(Color.White.copy(alpha = 0.14f)).border(1.dp, Color.White.copy(alpha = 0.24f), shape)
-        app.duet.music.ui.theme.PlayStyle.Icon -> Modifier
-    }
+    val scale by androidx.compose.animation.core.animateFloatAsState(
+        if (pressed) 0.9f else 1f, androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 600f), label = "playPress",
+    )
+    val corner by androidx.compose.animation.core.animateFloatAsState(
+        if (pressed) 36f else 50f, androidx.compose.animation.core.spring(dampingRatio = 0.55f, stiffness = 500f), label = "playMorph",
+    )
+    val shape = RoundedCornerShape(percent = corner.roundToInt())
+    val iconScale by androidx.compose.animation.core.animateFloatAsState(
+        if (playing) 1f else 0.92f, androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 500f), label = "playIcon",
+    )
     Box(
-        Modifier.size(
-            width = (if (round) 64 * style.playSize.scale else 100 * style.playSize.scale).dp,
-            height = (if (round) 64 * style.playSize.scale else 74 * style.playSize.scale).dp,
-        ).pressScale().clip(shape)
-            .then(look)
-            .clickable(enabled = !loading, role = Role.Button, onClickLabel = if (playing) "Pause" else "Play", onClick = onClick)
+        Modifier.size(64.dp).graphicsLayer { scaleX = scale; scaleY = scale }.clip(shape).background(DuetColors.Accent)
+            .clickable(interactionSource = source, indication = null, enabled = !loading, role = Role.Button,
+                onClickLabel = if (playing) "Pause" else "Play", onClick = onClick)
             .semantics { contentDescription = if (loading) "Loading" else if (playing) "Pause" else "Play" },
         contentAlignment = Alignment.Center,
     ) {
-        if (loading) CircularProgressIndicator(color = ink, strokeWidth = 2.dp, modifier = Modifier.size(26.dp))
-        else Icon(if (playing) DuetIcons.Pause else DuetIcons.Play, contentDescription = null, tint = ink,
-            modifier = Modifier.size(((if (kind == app.duet.music.ui.theme.PlayStyle.Icon) 52 else 34) * style.playSize.scale).dp))
+        if (loading) CircularProgressIndicator(color = DuetColors.OnAccent, strokeWidth = 2.dp, modifier = Modifier.size(26.dp))
+        else androidx.compose.animation.Crossfade(playing, animationSpec = androidx.compose.animation.core.tween(180), label = "playIconMorph") { isPlaying ->
+            Icon(
+                if (isPlaying) DuetIcons.Pause else DuetIcons.Play, contentDescription = null, tint = DuetColors.OnAccent,
+                modifier = Modifier.size(30.dp).graphicsLayer { scaleX = iconScale; scaleY = iconScale },
+            )
+        }
     }
 }
 
@@ -430,23 +434,10 @@ private fun SeekBar(state: PlayerState, trackDurationMs: Long?, onSeek: (Long) -
             // A thick rounded bar, no knob.
             thumb = { Spacer(Modifier.size(width = 0.dp, height = 20.dp)) },
             track = { s ->
-                val style = app.duet.music.ui.theme.LocalStyle.current
-                val played = if (style.accentEverywhere) DuetColors.Accent else DuetColors.Text
-                // Dotted: a row of dots, the played ones lit and a touch bigger (Look Studio "Dotted").
-                if (style.seek == app.duet.music.ui.theme.SeekStyle.Dots) androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(6.dp)) {
-                    val step = 7.dp.toPx()
-                    val split = size.width * s.value.coerceIn(0f, 1f)
-                    var x = step / 2
-                    while (x < size.width) {
-                        val on = x <= split
-                        drawCircle(if (on) played else Color.White.copy(alpha = 0.2f), radius = (if (on) 1.9f else 1.6f) * density, center = androidx.compose.ui.geometry.Offset(x, size.height / 2))
-                        x += step
-                    }
-                } else {
-                    val h = if (style.seek == app.duet.music.ui.theme.SeekStyle.Line) 3.dp else 5.dp
-                    Box(Modifier.fillMaxWidth().height(h).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = 0.2f))) {
-                        Box(Modifier.fillMaxWidth(s.value.coerceIn(0f, 1f)).height(h).clip(RoundedCornerShape(3.dp)).background(played))
-                    }
+                // The design's thick rounded bar: white track, highlight fill, no knob.
+                val h = 5.dp
+                Box(Modifier.fillMaxWidth().height(h).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = 0.2f))) {
+                    Box(Modifier.fillMaxWidth(s.value.coerceIn(0f, 1f)).height(h).clip(RoundedCornerShape(3.dp)).background(DuetColors.Accent))
                 }
             },
             modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Seek" },

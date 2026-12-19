@@ -58,6 +58,7 @@ import app.duet.music.ui.components.PrimaryButton
 import app.duet.music.ui.components.SourceDot
 import app.duet.music.ui.components.SourceMarks
 import app.duet.music.ui.components.diagonal
+import app.duet.music.ui.components.staggerReveal
 import app.duet.music.ui.components.trackClick
 import app.duet.music.ui.player.formatTime
 import app.duet.music.ui.search.SearchField
@@ -156,7 +157,7 @@ fun PlaylistScreen(
                 val loaded = t.key == playingKey
                 val offline = t.key in savedKeys
                 Row(
-                    Modifier.fillMaxWidth().animateItem().heightIn(min = 56.dp).clip(duetShape(8))
+                    Modifier.fillMaxWidth().animateItem().staggerReveal(i).heightIn(min = 56.dp).clip(duetShape(8))
                         // A swipe to the right puts the song next in the queue, the gesture the song menu also offers.
                         .then(if (editing) Modifier else Modifier.swipeToQueue { onAddToQueue(t) })
                         .then(if (editing) Modifier else Modifier.trackClick(t) { onPlay(visible, i) }).padding(vertical = 6.dp),
@@ -213,7 +214,7 @@ fun PlaylistScreen(
                 }
                 itemsIndexed(recommended, key = { _, t -> "rec-" + t.key }) { i, t ->
                     Row(
-                        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(duetShape(8))
+                        Modifier.fillMaxWidth().staggerReveal(i).heightIn(min = 56.dp).clip(duetShape(8))
                             .trackClick(t) { onPlay(recommended, i) }.padding(vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),

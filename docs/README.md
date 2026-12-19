@@ -13,7 +13,7 @@ Other documents:
 
 - [DESKTOP.md](DESKTOP.md): the computer apps (Mac and Windows) in detail: layout, audio, updates, what is left.
 - [RELEASING.md](RELEASING.md): how to release (phone feeds on Drive; computer apps on GitHub).
-- [DECISIONS.md](DECISIONS.md): why things are the way they are (D1 to D78).
+- [DECISIONS.md](DECISIONS.md): why things are the way they are (D1 to D83).
 - [SPEC.md](SPEC.md): the original product spec. [HISTORY.md](HISTORY.md): the old per-version log.
 - [DEVELOPING.md](DEVELOPING.md): work from several computers, releases.
 - [SETUP.md](SETUP.md): tools and how this Mac was set up. [THIRD_PARTY.md](THIRD_PARTY.md), [PRIOR_ART.md](PRIOR_ART.md): credits and licences.

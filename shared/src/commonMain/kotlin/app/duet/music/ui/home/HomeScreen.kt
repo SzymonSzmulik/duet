@@ -74,28 +74,18 @@ data class HomeUi(
     val shelves: List<Shelf>,
     /** Songs like the last one played (YouTube Music-style "Quick picks"). */
     val quickPicks: List<Track> = emptyList(),
-    /** Which of Home's own sections to show (Settings > Home). */
-    val showQuickPicks: Boolean = true,
-    val showJumpBackIn: Boolean = true,
-    val showSaved: Boolean = true,
-    val showRecent: Boolean = true,
-    /** Song mixes at the bottom (Settings > Home > Mixes); internet radio lives in the Radio tab. */
+    /** Song mixes at the bottom; internet radio lives in the Radio tab. */
     val radioSeeds: List<Track> = emptyList(),
     /** Songs in each mix, by seed key; missing until loaded. */
     val mixCounts: Map<String, Int> = emptyMap(),
     /** Your own playlists shown as mixes (names, art and source dots); empty falls back to radio seeds. */
     val mixes: List<HomeShortcut> = emptyList(),
-    val showRadio: Boolean = true,
     /** The services Home can show, as (id, short name, colour); the switch only appears with two or more. */
     val services: List<Triple<String, String, Long>> = emptyList(),
     /** The service shown, or null for both. */
     val only: String? = null,
     /** Small two-column tiles at the top (your playlists, then recent songs), Spotify-style; at most six. */
     val shortcuts: List<HomeShortcut> = emptyList(),
-    /** Custom boxes added in Settings > Home page, as "album|<query>" or "text|<text>". */
-    val boxes: List<String> = emptyList(),
-    /** The signed-in account's name, for the header style "Greeting + your name". */
-    val userName: String? = null,
     /**
      * The song to pick up where you left off. Set only on a cold start, when nothing is loaded in the player
      * yet; once something plays, the mini player does this job and the card would say the same thing twice.
@@ -140,14 +130,13 @@ fun HomeScreen(
     onSearch: () -> Unit,
     onService: (String?) -> Unit = {},
     onStartRadio: (Track) -> Unit = {},
-    onCarMode: () -> Unit = {},
     /** Opens the fuller list behind a section; the section's title says which one. Null hides every "See all". */
     onSeeAll: ((String) -> Unit)? = null,
 ) {
     val desktop = app.duet.music.ui.desktop.LocalDesktop.current
     val side = if (desktop) 28.dp else 20.dp
     // On the phone every section is 28 dp apart, so the page reads as separate blocks instead of one long list.
-    val sectionGap = if (desktop) app.duet.music.ui.theme.LocalStyle.current.spacing.gap.dp else 28.dp
+    val sectionGap = 28.dp
     CompositionLocalProvider(LocalShowSourceDots provides (ui.only == null)) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
     Column(
@@ -158,14 +147,8 @@ fun HomeScreen(
         // Header and service filter stay one block, so section gaps only separate real sections.
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (desktop) 12.dp else 10.dp)) {
             Row(Modifier.fillMaxWidth().padding(start = side, end = 8.dp, top = if (desktop) 20.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                val header = app.duet.music.ui.theme.LocalStyle.current.homeHeader
-                if (header == app.duet.music.ui.theme.HomeHeader.None) Spacer(Modifier.weight(1f))
-                else Text(
-                    DuetType.titled(when (header) {
-                        app.duet.music.ui.theme.HomeHeader.Title -> "Home"
-                        app.duet.music.ui.theme.HomeHeader.Name -> ui.headline + (ui.userName?.let { ", $it" } ?: "")
-                        else -> ui.headline
-                    }),
+                Text(
+                    DuetType.titled(ui.headline),
                     style = DuetType.Display(if (desktop) 26 else 23), maxLines = 2, modifier = Modifier.weight(1f),
                 )
                 // A round surface button with the plain Settings icon; the account lives inside Settings.
@@ -177,7 +160,7 @@ fun HomeScreen(
                     Icon(DuetIcons.Settings, contentDescription = "Settings", tint = DuetColors.Text, modifier = Modifier.size(22.dp))
                 }
             }
-            if (ui.services.size > 1 && app.duet.music.ui.theme.LocalStyle.current.serviceSwitch) Box(Modifier.padding(horizontal = side)) { app.duet.music.ui.components.ServiceSwitch(ui.services, ui.only, onService) }
+            if (ui.services.size > 1) Box(Modifier.padding(horizontal = side)) { app.duet.music.ui.components.ServiceSwitch(ui.services, ui.only, onService) }
         }
 
         // The design's order, top to bottom: pick up where you left off, your mixes, jump back in, recently
@@ -187,7 +170,7 @@ fun HomeScreen(
         ui.resume?.let { t -> ResumeCard(t, ui.resumePositionMs, side) { onPlay(listOf(t), 0) } }
 
         // Your mixes: your own playlists when you have some, otherwise endless mixes seeded by what you played.
-        if (ui.showRadio && (ui.mixes.isNotEmpty() || ui.radioSeeds.isNotEmpty())) Shelf("Your mixes", onSeeAll?.let { { it("Your mixes") } }) {
+        if (ui.mixes.isNotEmpty() || ui.radioSeeds.isNotEmpty()) Shelf("Your mixes", onSeeAll?.let { { it("Your mixes") } }) {
             if (ui.mixes.isNotEmpty()) items(ui.mixes, key = { "mix-" + it.key }) { m ->
                 Card(
                     m.artworkUrl, m.title, m.subtitle.removePrefix("Playlist · "), round = false, size = cardSize(),
@@ -202,14 +185,14 @@ fun HomeScreen(
                 HomeShortcut(t.key, t.title, t.artworkUrl, t.artist, listOf(t.sourceId)) { onPlay(ui.recent, i) }
             }
         }
-        if (ui.showJumpBackIn && jump.size > 1) JumpBackIn(jump.take(4), side, onSeeAll?.let { { it("Jump back in") } })
+        if (jump.size > 1) JumpBackIn(jump.take(4), side, onSeeAll?.let { { it("Jump back in") } })
 
-        if (ui.showRecent && ui.recent.isNotEmpty()) Shelf("Recently played", onSeeAll?.let { { it("Recently played") } }) {
+        if (ui.recent.isNotEmpty()) Shelf("Recently played", onSeeAll?.let { { it("Recently played") } }) {
             items(ui.recent.take(12).size) { i -> SongCard(ui.recent[i]) { onPlay(ui.recent, i) } }
         }
 
         // Quick picks: songs to start in one tap, as in YouTube Music.
-        if (ui.showQuickPicks && ui.quickPicks.isNotEmpty()) QuickPicks(ui.quickPicks) { i -> onPlay(ui.quickPicks, i) }
+        if (ui.quickPicks.isNotEmpty()) QuickPicks(ui.quickPicks) { i -> onPlay(ui.quickPicks, i) }
 
         // The first service shelf as wide "made for you" cards, the rest as square cards.
         ui.shelves.forEachIndexed { index, shelf ->
@@ -221,27 +204,9 @@ fun HomeScreen(
             }
         }
 
-        if (ui.showSaved && ui.saved.isNotEmpty()) {
+        if (ui.saved.isNotEmpty()) {
             Shelf("Saved on this phone", onSeeAll?.let { { it("Saved on this phone") } }) {
                 items(ui.saved.size) { i -> SongCard(ui.saved[i]) { onPlay(ui.saved, i) } }
-            }
-        }
-
-        if (ui.boxes.isNotEmpty()) Shelf("Your boxes") {
-            items(ui.boxes) { entry ->
-                val kind = entry.substringBefore('|')
-                val value = entry.substringAfter('|').trim()
-                Row(
-                    Modifier.size(width = 200.dp, height = 64.dp).clip(duetShape(19)).background(DuetColors.Surface).padding(horizontal = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Icon(if (kind == "album") DuetIcons.Library else DuetIcons.Info, null, tint = DuetColors.TextDim, modifier = Modifier.size(20.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(if (kind == "album") value else "Note", style = DuetType.RowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(if (kind == "album") "Album" else value, style = DuetType.RowSub, color = DuetColors.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
             }
         }
 
@@ -365,23 +330,6 @@ private fun JumpBackIn(items: List<HomeShortcut>, side: Dp, onSeeAll: (() -> Uni
 private fun QuickPicks(songs: List<Track>, onPlay: (Int) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(DuetType.titled("Quick picks"), style = sectionTitleStyle(), modifier = Modifier.padding(horizontal = 20.dp))
-        // List styles: the first five as plain rows.
-        if (app.duet.music.ui.theme.LocalStyle.current.home == app.duet.music.ui.theme.HomeLayout.List) {
-            songs.take(5).forEachIndexed { i, t ->
-                Row(
-                    Modifier.padding(horizontal = 20.dp).fillMaxWidth().height(60.dp).clip(duetShape(8)).trackClick(t) { onPlay(i) },
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Artwork(t.artworkUrl, seed = t.key, size = 48, radius = 8)
-                    Column(Modifier.weight(1f)) {
-                        Text(t.title, style = DuetType.RowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(t.artist, style = DuetType.RowSub, color = DuetColors.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
-            return@Column
-        }
         // A column is the screen's width less a peek of the next, and a swipe snaps to the next column.
         val grid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -472,9 +420,9 @@ private const val CARD = 126
 private fun SongCard(t: Track, onClick: () -> Unit) =
     Card(t.artworkUrl, t.title, t.artist, round = false, track = t, size = cardSize(), seed = t.key, sourceIds = listOf(t.sourceId), onClick = onClick)
 
-/** Big-card styles show shelf cards larger. */
+/** Cards are 126 dp, the HTML shelf size. */
 @Composable
-private fun cardSize(): Int = with(app.duet.music.ui.theme.LocalStyle.current) { ((if (home == app.duet.music.ui.theme.HomeLayout.Big) 168 else CARD) * cardScale).toInt() }
+private fun cardSize(): Int = CARD
 
 @Composable
 private fun CollectionCard(c: Collection, onClick: () -> Unit) =
