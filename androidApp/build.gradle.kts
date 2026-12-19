@@ -18,9 +18,9 @@ android {
         applicationId = "app.duet.music"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 50
+        versionCode = 51
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionName = "0.26.3"
+        versionName = "0.27.0"
     }
     val localProps = Properties().apply { rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) } }
     // Feed document ids live in local.properties (duet.feed.normal / .beta / .owner), not in git. Empty means no update feed.
